@@ -19,6 +19,7 @@
  */
 
 import { arbeitsstandSichern } from "./browserspeicher";
+import { arbeitsstandBewahren } from "./projekte";
 import { LEER, STANDARD_EINSTELLUNGEN } from "@/lib/muster/typen";
 
 export async function leereKanwaAnlegen(angaben: {
@@ -32,7 +33,10 @@ export async function leereKanwaAnlegen(angaben: {
     const basis = new Uint16Array(felder).fill(LEER);
     const bearbeitung = new Int16Array(felder).fill(-1);
 
-    await arbeitsstandSichern({
+    // Was am vorigen Muster noch ungesichert ist, geht dabei nicht verloren.
+    if (!(await arbeitsstandBewahren())) return false;
+
+    return await arbeitsstandSichern({
       // Kein Projekt und kein Stand: beides entsteht, sobald zum ersten Mal
       // gesichert wird – genauso wie bei einem Muster aus einem Foto.
       musterId: null,
@@ -56,7 +60,6 @@ export async function leereKanwaAnlegen(angaben: {
       bildKennung: `leer:${crypto.randomUUID()}`,
       gespeichertAm: Date.now(),
     });
-    return true;
   } catch {
     return false;
   }

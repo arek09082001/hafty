@@ -28,7 +28,7 @@ import type { Platzierung } from "@/lib/muster/platzierung";
 import { kennzahlenBerechnen } from "@/lib/muster/glaettung";
 import { arbeitsstandLaden, arbeitsstandSichern } from "@/lib/speicher/browserspeicher";
 import { standSichern, type Stand } from "@/lib/speicher/staende";
-import { projektMerken, projektNachName } from "@/lib/speicher/projekte";
+import { arbeitsstandBewahren, projektMerken, projektNachName } from "@/lib/speicher/projekte";
 import { abgleichAnstossen } from "@/lib/ferne/abgleich";
 import { garneLaden, type GarnMitVorrat } from "@/lib/speicher/garne";
 import { einpassen, type Ausschnitt } from "@/lib/muster/ausschnitt";
@@ -213,11 +213,12 @@ function reduzieren(zustand: Zustand, aktion: Aktion): Zustand {
           breite: antwort.breite,
           hoehe: antwort.hoehe,
           basis: antwort.raster,
-          bearbeitung: bearbeitungUmschreiben(
-            muster.bearbeitung,
-            muster.palette,
-            antwort.palette,
-          ),
+          // Auf ein anders großes Raster lassen sich die Handbearbeitungen
+          // nicht übertragen – sie lägen an willkürlichen Stellen.
+          bearbeitung:
+            muster.breite === antwort.breite && muster.hoehe === antwort.hoehe
+              ? bearbeitungUmschreiben(muster.bearbeitung, muster.palette, antwort.palette)
+              : new Int16Array(antwort.raster.length).fill(-1),
           palette: antwort.palette,
           kennzahlen: antwort.kennzahlen,
           farbenVorher: antwort.farbenVorher,
@@ -356,6 +357,11 @@ function reduzieren(zustand: Zustand, aktion: Aktion): Zustand {
 // ---------------------------------------------------------------------------
 
 type MusterKontext = {
+  /**
+   * Ist nachgesehen, woran zuletzt gearbeitet wurde? Vorher weiß niemand, ob
+   * es ein Muster gibt – und „Es gibt noch kein Muster" wäre geraten.
+   */
+  bereit: boolean;
   bild: Bildquelle | null;
   /** Wählt ein Bild aus und misst dabei gleich seine Maße. */
   bildWaehlen: (quelle: { name: string; blob: Blob }) => Promise<void>;
@@ -384,6 +390,8 @@ type MusterKontext = {
   /** Nach einer Änderung am Vorrat den Katalog neu holen. */
   garneNeuLaden: () => Promise<void>;
 
+  /** Wie das Muster heißt: nach dem Foto oder, ohne Foto, nach der Kanwa. */
+  musterName: string | null;
   muster: Muster | null;
   /** Beide Ebenen zusammengeführt – das, was gezeigt und gedruckt wird. */
   raster: Uint16Array | null;
@@ -430,7 +438,12 @@ type MusterKontext = {
    */
   standAnlegen: (beschriftung: Textschluessel, gemerkt?: boolean) => Promise<boolean>;
   /** Nach dem Wiederherstellen: auf diesen Stand als Elternteil umschalten. */
-  standUebernehmen: (stand: Stand, muster: Muster, platzierungen?: Platzierung[]) => void;
+  /** `false`, wenn die bisherige Arbeit vorher nicht gesichert werden konnte. */
+  standUebernehmen: (
+    stand: Stand,
+    muster: Muster,
+    platzierungen?: Platzierung[],
+  ) => Promise<boolean>;
   /**
    * Ein Stand wurde gelöscht. War es der, auf dem gearbeitet wird, hängt der
    * nächste sonst an einem Elternteil, den es nicht mehr gibt.
@@ -471,6 +484,19 @@ export function MusterProvider({ children }: { children: ReactNode }) {
   const [wiederhergestellt, setWiederhergestellt] = useState(false);
   const [musterId, setMusterId] = useState<string | null>(null);
   const [versionId, setVersionId] = useState<string | null>(null);
+  /**
+   * Dieselben zwei Kennungen noch einmal zum sofortigen Nachlesen: zwei
+   * Sicherungen kurz hintereinander legten sonst beide ein eigenes Projekt an,
+   * weil die zweite von der Kennung der ersten noch nichts wusste.
+   */
+  const musterIdRef = useRef<string | null>(null);
+  const versionIdRef = useRef<string | null>(null);
+  const kennungenSetzen = useCallback((projekt: string | null, stand: string | null) => {
+    musterIdRef.current = projekt;
+    versionIdRef.current = stand;
+    setMusterId(projekt);
+    setVersionId(stand);
+  }, []);
   const [standZaehler, setStandZaehler] = useState(0);
   /** Name des Projekts, zu dem das gewählte Bild gehört – sonst null. */
   const [zugeordnet, setZugeordnet] = useState<string | null>(null);
@@ -488,8 +514,18 @@ export function MusterProvider({ children }: { children: ReactNode }) {
   // `erzeugen` sichert den neuen Stand mit, darf aber nicht von `sichern`
   // abhängen – sonst würde sich jede Sicherung selbst neu erzeugen lassen.
   const sichernRef = useRef<
-    ((m: Muster, beschriftung: Textschluessel, gemerkt: boolean) => Promise<boolean>) | null
+    | ((
+        m: Muster,
+        beschriftung: Textschluessel,
+        gemerkt: boolean,
+        platzierungen?: Platzierung[],
+      ) => Promise<boolean>)
+    | null
   >(null);
+  /** Gesichert wird immer nur eins nach dem anderen. */
+  const sicherungen = useRef<Promise<unknown>>(Promise.resolve());
+  /** Läuft beim Neuanfangen noch das Wegsichern der bisherigen Arbeit? */
+  const bewahren = useRef<Promise<unknown>>(Promise.resolve());
 
   /**
    * Hat die Nutzerin in dieser Sitzung schon selbst gesagt, woran sie
@@ -511,17 +547,17 @@ export function MusterProvider({ children }: { children: ReactNode }) {
   // deshalb über Refs statt über die Abhängigkeiten der Rückrufe.
   const musterRef = useRef(muster);
   const bildRef = useRef(bild);
-  /** Gibt es Handarbeit, die noch in keinem gespeicherten Stand steht? */
-  const handarbeitRef = useRef(false);
+  /**
+   * Das Muster, wie es zuletzt in einem gespeicherten Stand stand. Ist das
+   * jetzige ein anderes, gibt es Arbeit, die noch nirgends gesichert ist.
+   */
+  const gesichertRef = useRef<Muster | null>(null);
   useEffect(() => {
     musterRef.current = muster;
   }, [muster]);
   useEffect(() => {
     bildRef.current = bild;
   }, [bild]);
-  useEffect(() => {
-    handarbeitRef.current = zustand.rueckgaengigStapel.length > 0;
-  }, [zustand.rueckgaengigStapel]);
 
   /**
    * Für welches Bild der Worker seine Zwischenergebnisse hält.
@@ -553,9 +589,37 @@ export function MusterProvider({ children }: { children: ReactNode }) {
         }
         wartend.current?.(nachricht);
       });
+      // Stürzt der Worker ab, kommt nie eine Antwort – ohne das hier stünde
+      // der Fortschrittsbalken für immer. Der nächste Auftrag bekommt einen
+      // frischen Worker.
+      const abgestuerzt = () => {
+        worker.current?.terminate();
+        worker.current = null;
+        workerBereitFuer.current = null;
+        wartend.current?.({ art: "fehler", text: "arbeit.fehlerBerechnung" });
+      };
+      worker.current.addEventListener("error", abgestuerzt);
+      worker.current.addEventListener("messageerror", abgestuerzt);
     }
     return worker.current;
   }, []);
+
+  /**
+   * Einen Auftrag abschicken, sobald der vorige beantwortet ist. Der Worker
+   * kennt nur eine wartende Stelle: zwei Aufträge zugleich vertauschten ihre
+   * Antworten, und eine der beiden Seiten wartete ewig.
+   */
+  const auftraege = useRef<Promise<unknown>>(Promise.resolve());
+  const auftragSenden = useCallback(
+    (auftrag: AnWorker, transfer: Transferable[] = []): Promise<AntwortVomWorker> => {
+      const antwort = auftraege.current.then(() =>
+        anWorkerSenden(workerHolen(), wartend, auftrag, transfer),
+      );
+      auftraege.current = antwort.catch(() => {});
+      return antwort;
+    },
+    [workerHolen],
+  );
 
   useEffect(() => {
     const eigen = worker;
@@ -609,7 +673,7 @@ export function MusterProvider({ children }: { children: ReactNode }) {
   // --- Nach einem Absturz den letzten Arbeitsstand zurückholen --------------
   useEffect(() => {
     let abgebrochen = false;
-    (async () => {
+    const holen = async () => {
       const stand = await arbeitsstandLaden();
       if (abgebrochen) return;
       // Wer inzwischen selbst ein Foto ausgesucht hat, bekommt das vorherige
@@ -619,29 +683,30 @@ export function MusterProvider({ children }: { children: ReactNode }) {
         // aber noch nicht gerechnet. Dann gibt es kein Muster einzusetzen –
         // Schritt 3 rechnet es aus dem Bild.
         if (stand.breite > 0 && stand.hoehe > 0) {
+          const geholt: Muster = {
+            breite: stand.breite,
+            hoehe: stand.hoehe,
+            basis: stand.basis,
+            bearbeitung: stand.bearbeitung,
+            palette: stand.palette,
+            kennzahlen: kennzahlenBerechnen(
+              zusammenfuehren(stand.basis, stand.bearbeitung),
+              stand.breite,
+            ),
+            farbenVorher: stand.palette.length,
+            farbenNachher: stand.palette.length,
+            garneZusammengelegt: 0,
+            bildKennung: stand.bildKennung,
+          };
+          if (stand.ungesichert === false) gesichertRef.current = geholt;
           ausloesen({
             art: "ersetzen",
             platzierungen: stand.platzierungen ?? [],
-            muster: {
-              breite: stand.breite,
-              hoehe: stand.hoehe,
-              basis: stand.basis,
-              bearbeitung: stand.bearbeitung,
-              palette: stand.palette,
-              kennzahlen: kennzahlenBerechnen(
-                zusammenfuehren(stand.basis, stand.bearbeitung),
-                stand.breite,
-              ),
-              farbenVorher: stand.palette.length,
-              farbenNachher: stand.palette.length,
-              garneZusammengelegt: 0,
-              bildKennung: stand.bildKennung,
-            },
+            muster: geholt,
           });
         }
         setEinstellungen(einstellungenLesen(stand.einstellungen));
-        setMusterId(stand.musterId);
-        setVersionId(stand.versionId);
+        kennungenSetzen(stand.musterId, stand.versionId);
         // Ohne Bild trägt der Arbeitsstand den Namen selbst – eine leere
         // Kanwa oder ein Projekt, das nur aus Handarbeit besteht.
         if (!stand.bild) setEigenerName(stand.bildName || null);
@@ -666,12 +731,18 @@ export function MusterProvider({ children }: { children: ReactNode }) {
           });
         }
       }
-      setWiederhergestellt(true);
-    })();
+    };
+    holen()
+      .catch(() => {
+        // Ein beschädigter Arbeitsstand darf die Seite nicht aufhalten.
+      })
+      .finally(() => {
+        if (!abgebrochen) setWiederhergestellt(true);
+      });
     return () => {
       abgebrochen = true;
     };
-  }, []);
+  }, [kennungenSetzen]);
 
   // --- Arbeitsstand laufend mitschreiben ------------------------------------
   // Nicht bei jedem Pinselstrich, sondern gebündelt: 800 ms nach der letzten
@@ -681,13 +752,20 @@ export function MusterProvider({ children }: { children: ReactNode }) {
   // sonst stünde nach dem Neuladen der Seite das **vorherige** Projekt wieder
   // da, obwohl gerade ein neues Foto ausgesucht wurde. Ein Arbeitsstand ohne
   // Muster hat die Maße 0 × 0; das Zurückholen kennt diesen Fall.
+  //
+  // Was in diesen 800 ms noch aussteht, wird beim Verlassen der Seite sofort
+  // geschrieben – sonst fehlte nach „malen und gleich zumachen" genau der
+  // letzte Strich.
+  const ausstehend = useRef<(() => void) | null>(null);
   useEffect(() => {
+    ausstehend.current = null;
     if (!wiederhergestellt || (!muster && !bild)) return;
-    const zeitgeber = window.setTimeout(() => {
+    const schreiben = () => {
+      ausstehend.current = null;
       void arbeitsstandSichern({
         musterId,
         versionId,
-        name: bild?.name ?? eigenerName ?? "Muster",
+        name: bild?.name ?? eigenerName ?? "",
         breite: muster?.breite ?? 0,
         hoehe: muster?.hoehe ?? 0,
         basis: muster?.basis ?? new Uint16Array(0),
@@ -700,9 +778,12 @@ export function MusterProvider({ children }: { children: ReactNode }) {
         bildAusschnitt: bild?.ausschnitt ?? null,
         bildKennung: muster?.bildKennung ?? bild?.kennung ?? "",
         platzierungen: zustand.platzierungen,
+        ungesichert: muster !== null && muster !== gesichertRef.current,
         gespeichertAm: Date.now(),
       });
-    }, 800);
+    };
+    ausstehend.current = schreiben;
+    const zeitgeber = window.setTimeout(schreiben, 800);
     return () => window.clearTimeout(zeitgeber);
   }, [
     muster,
@@ -715,15 +796,26 @@ export function MusterProvider({ children }: { children: ReactNode }) {
     zustand.platzierungen,
   ]);
 
+  useEffect(() => {
+    const sofort = () => ausstehend.current?.();
+    const versteckt = () => {
+      if (document.visibilityState === "hidden") sofort();
+    };
+    window.addEventListener("pagehide", sofort);
+    document.addEventListener("visibilitychange", versteckt);
+    return () => {
+      window.removeEventListener("pagehide", sofort);
+      document.removeEventListener("visibilitychange", versteckt);
+      sofort();
+    };
+  }, []);
+
   // --- Bild auswählen -------------------------------------------------------
   const bildWaehlen = useCallback(
     async (quelle: { name: string; blob: Blob }) => {
       // Ab hier gilt das neue Foto – auch dann, wenn der Arbeitsstand aus der
       // Datenbank erst gleich eintrifft.
       eigeneWahl.current = true;
-      // Ab jetzt trägt das Foto den Namen.
-      setEigenerName(null);
-
       const bitmap = await createImageBitmap(quelle.blob);
       const masse = { breite: bitmap.width, hoehe: bitmap.height };
       bitmap.close();
@@ -734,7 +826,9 @@ export function MusterProvider({ children }: { children: ReactNode }) {
        * sonst wäre die Arbeit einer halben Stunde mit einem Tipp auf
        * „Anderes Bild aussuchen" verloren.
        */
-      if (musterRef.current && handarbeitRef.current) {
+      await bewahren.current;
+      await sicherungen.current;
+      if (musterRef.current && musterRef.current !== gesichertRef.current) {
         await sichernRef.current?.(musterRef.current, "staende.vorBildwechsel", false);
       }
 
@@ -749,10 +843,11 @@ export function MusterProvider({ children }: { children: ReactNode }) {
        * bei den Voreinstellungen anfangen.
        */
       const bekannt = await projektNachName(quelle.name);
-      setMusterId(bekannt?.id ?? null);
       // Der nächste Stand fängt einen eigenen Zweig an – er hängt nicht an
       // dem, an dem beim letzten Mal gearbeitet wurde.
-      setVersionId(null);
+      kennungenSetzen(bekannt?.id ?? null, null);
+      // Ab jetzt trägt das Foto den Namen.
+      setEigenerName(null);
       setZugeordnet(bekannt ? bekannt.name : null);
       if (bekannt) setEinstellungen(einstellungenLesen(bekannt.einstellungen));
 
@@ -780,7 +875,7 @@ export function MusterProvider({ children }: { children: ReactNode }) {
         };
       });
     },
-    [],
+    [kennungenSetzen],
   );
 
   /**
@@ -818,14 +913,17 @@ export function MusterProvider({ children }: { children: ReactNode }) {
    */
   const neuAnfangen = useCallback(() => {
     eigeneWahl.current = true;
+    // Der Arbeitsstand wird gleich vom neuen Foto überschrieben. Was darin
+    // noch ungesichert ist, bekommt vorher seinen Stand.
+    ausstehend.current?.();
+    bewahren.current = arbeitsstandBewahren();
     bildEntfernen();
     setEigenerName(null);
-    setMusterId(null);
-    setVersionId(null);
+    kennungenSetzen(null, null);
     setZugeordnet(null);
     setFehler(null);
     ausloesen({ art: "leeren" });
-  }, [bildEntfernen]);
+  }, [bildEntfernen, kennungenSetzen]);
 
   // --- Der volle Durchlauf --------------------------------------------------
   const erzeugen = useCallback(async () => {
@@ -863,9 +961,7 @@ export function MusterProvider({ children }: { children: ReactNode }) {
 
       const werte = glaettungswerte(einstellungen.glaettungsstaerke);
 
-      const antwort = await anWorkerSenden(
-        workerHolen(),
-        wartend,
+      const antwort = await auftragSenden(
         {
           art: "erzeugen",
           bild: bitmap,
@@ -920,6 +1016,8 @@ export function MusterProvider({ children }: { children: ReactNode }) {
         neu,
         passt ? "staende.farbanzahlGeaendert" : "staende.neuErzeugt",
         false,
+        // Neu gerechnet – wo vorher Motive lagen, gilt nicht mehr.
+        [],
       );
       return true;
     } catch {
@@ -929,7 +1027,7 @@ export function MusterProvider({ children }: { children: ReactNode }) {
       setLaeuft(false);
       setFortschritt(null);
     }
-  }, [bild, einstellungen, garne, muster, workerHolen]);
+  }, [bild, einstellungen, garne, muster, auftragSenden]);
 
   // --- Nachrechnen für die beiden Regler ------------------------------------
   /**
@@ -997,7 +1095,7 @@ export function MusterProvider({ children }: { children: ReactNode }) {
             };
           }
 
-          const antwort = await anWorkerSenden(workerHolen(), wartend, auftrag, mitgeben);
+          const antwort = await auftragSenden(auftrag, mitgeben);
 
           if (antwort.art === "fehler") {
             setFehler(antwort.text);
@@ -1009,13 +1107,16 @@ export function MusterProvider({ children }: { children: ReactNode }) {
           naechster = offenerWunsch.current;
           offenerWunsch.current = null;
         }
+      } catch {
+        offenerWunsch.current = null;
+        setFehler("arbeit.fehlerBerechnung");
       } finally {
         rechnenLaeuft.current = false;
         setLaeuft(false);
         setFortschritt(null);
       }
     },
-    [garne, workerHolen],
+    [garne, auftragSenden],
   );
 
   /**
@@ -1055,46 +1156,56 @@ export function MusterProvider({ children }: { children: ReactNode }) {
    * Stand noch nicht im Zustand des Hooks.
    */
   const sichern = useCallback(
-    async (zuSichern: Muster, beschriftung: Textschluessel, gemerkt: boolean) => {
-      const ergebnis = await standSichern({
-        musterId,
-        elternId: versionId,
-        name: bild?.name ?? eigenerName ?? "Muster",
-        beschriftung,
-        gemerkt,
-        breite: zuSichern.breite,
-        hoehe: zuSichern.hoehe,
-        basis: zuSichern.basis,
-        bearbeitung: zuSichern.bearbeitung,
-        raster: zusammenfuehren(zuSichern.basis, zuSichern.bearbeitung),
-        palette: zuSichern.palette,
-        einstellungen,
-        quellbild: musterId ? null : (bild?.blob ?? null),
-        platzierungen: zustand.platzierungen,
-      });
-      if (!ergebnis) return false;
-      setMusterId(ergebnis.musterId);
-      setVersionId(ergebnis.standId);
-      setStandZaehler((z) => z + 1);
+    (
+      zuSichern: Muster,
+      beschriftung: Textschluessel,
+      gemerkt: boolean,
+      platzierungen: Platzierung[] = zustand.platzierungen,
+    ): Promise<boolean> => {
+      const ablauf = async () => {
+        const ergebnis = await standSichern({
+          musterId: musterIdRef.current,
+          elternId: versionIdRef.current,
+          name: bild?.name ?? eigenerName ?? "",
+          beschriftung,
+          gemerkt,
+          breite: zuSichern.breite,
+          hoehe: zuSichern.hoehe,
+          basis: zuSichern.basis,
+          bearbeitung: zuSichern.bearbeitung,
+          raster: zusammenfuehren(zuSichern.basis, zuSichern.bearbeitung),
+          palette: zuSichern.palette,
+          einstellungen,
+          quellbild: musterIdRef.current ? null : (bild?.blob ?? null),
+          platzierungen,
+        });
+        if (!ergebnis) return false;
+        gesichertRef.current = zuSichern;
+        kennungenSetzen(ergebnis.musterId, ergebnis.standId);
+        setStandZaehler((z) => z + 1);
 
-      // Das Projekt kennt danach seinen neuesten Zeitpunkt – daran hängt die
-      // Reihenfolge auf der Startseite.
-      await projektMerken({
-        id: ergebnis.musterId,
-        name: bild?.name ?? eigenerName ?? "",
-        bild: bild?.blob ?? null,
-        bildMasse: bild?.masse ?? null,
-        bildAusschnitt: bild?.ausschnitt ?? null,
-        bildKennung: zuSichern.bildKennung,
-        einstellungen,
-      });
+        // Das Projekt kennt danach seinen neuesten Zeitpunkt – daran hängt die
+        // Reihenfolge auf der Startseite.
+        await projektMerken({
+          id: ergebnis.musterId,
+          name: bild?.name ?? eigenerName ?? "",
+          bild: bild?.blob ?? null,
+          bildMasse: bild?.masse ?? null,
+          bildAusschnitt: bild?.ausschnitt ?? null,
+          bildKennung: zuSichern.bildKennung,
+          einstellungen,
+        });
 
-      // Und sofort in die Ferne, wenn es eine gibt und Netz da ist. Gewartet
-      // wird darauf nicht: gespeichert ist der Stand schon.
-      void abgleichAnstossen();
-      return true;
+        // Und sofort in die Ferne, wenn es eine gibt und Netz da ist. Gewartet
+        // wird darauf nicht: gespeichert ist der Stand schon.
+        void abgleichAnstossen();
+        return true;
+      };
+      const fertig = sicherungen.current.then(ablauf);
+      sicherungen.current = fertig.catch(() => {});
+      return fertig;
     },
-    [musterId, versionId, bild, eigenerName, einstellungen, zustand.platzierungen],
+    [bild, eigenerName, einstellungen, zustand.platzierungen, kennungenSetzen],
   );
 
   useEffect(() => {
@@ -1124,10 +1235,12 @@ export function MusterProvider({ children }: { children: ReactNode }) {
 
   const standAnlegen = useCallback(
     async (beschriftung: Textschluessel, gemerkt = false) => {
-      if (!muster) return false;
-      return sichern(muster, beschriftung, gemerkt);
+      // Über die Refs: so gilt immer das Muster von jetzt, auch wenn der
+      // Aufruf noch von vor dem letzten Schritt stammt.
+      if (!musterRef.current || !sichernRef.current) return false;
+      return sichernRef.current(musterRef.current, beschriftung, gemerkt);
     },
-    [muster, sichern],
+    [],
   );
 
   /**
@@ -1136,16 +1249,36 @@ export function MusterProvider({ children }: { children: ReactNode }) {
    * neueren Stand verliert.
    */
   const standUebernehmen = useCallback(
-    (stand: Stand, neuesMuster: Muster, platzierungen?: Platzierung[]) => {
-      setMusterId(stand.musterId);
-      setVersionId(stand.id);
+    async (stand: Stand, neuesMuster: Muster, platzierungen?: Platzierung[]) => {
+      // „Dabei geht nichts verloren" steht auf dem Schirm – also wird, was
+      // noch in keinem Stand steht, vorher zu einem.
+      await sicherungen.current;
+      if (musterRef.current && musterRef.current !== gesichertRef.current) {
+        const geklappt = await sichernRef.current?.(
+          musterRef.current,
+          "staende.vorWiederherstellen",
+          false,
+        );
+        if (!geklappt) return false;
+      }
+
+      kennungenSetzen(stand.musterId, stand.id);
+      // Größe des Stoffes und Reglerstellung gehören zum Stand dazu.
+      if (stand.einstellungen) setEinstellungen(einstellungenLesen(stand.einstellungen));
+      // Die Vorarbeit des Workers gehört zum bisherigen Muster, womöglich in
+      // einer anderen Größe. Der Regler holt sie sich beim nächsten Zug neu.
+      workerBereitFuer.current = null;
+      gesichertRef.current = neuesMuster;
       ausloesen({ art: "ersetzen", muster: neuesMuster, platzierungen });
+      return true;
     },
-    [],
+    [kennungenSetzen],
   );
 
   const wert = useMemo<MusterKontext>(
     () => ({
+      bereit: wiederhergestellt,
+      musterName: bild?.name ?? eigenerName,
       bild,
       bildWaehlen,
       ausschnittSetzen,
@@ -1185,7 +1318,7 @@ export function MusterProvider({ children }: { children: ReactNode }) {
       standAnlegen,
       standUebernehmen,
       versionVergessen: (standId) => {
-        setVersionId((jetzt) => (jetzt === standId ? null : jetzt));
+        if (versionIdRef.current === standId) kennungenSetzen(musterIdRef.current, null);
         setStandZaehler((z) => z + 1);
       },
       rueckgaengig: () => ausloesen({ art: "rueckgaengig" }),
@@ -1198,6 +1331,9 @@ export function MusterProvider({ children }: { children: ReactNode }) {
         zustand.wiederholenStapel[zustand.wiederholenStapel.length - 1]?.titel ?? null,
     }),
     [
+      wiederhergestellt,
+      eigenerName,
+      kennungenSetzen,
       bild,
       bildWaehlen,
       ausschnittSetzen,

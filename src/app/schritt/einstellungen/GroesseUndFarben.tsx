@@ -23,11 +23,20 @@ import {
 } from "@/lib/muster/typen";
 
 export function GroesseUndFarben() {
-  const { bild, einstellungen, einstellungenSetzen, erzeugen, laeuft, fortschritt, alleGarne } =
+  const { bereit, bild, einstellungen, einstellungenSetzen, erzeugen, laeuft, fortschritt, alleGarne } =
     useMuster();
   const { t, zahl, landeskennung } = useSprache();
   const { melden } = useMeldungen();
   const router = useRouter();
+
+  // Solange nachgesehen wird, ob ein Foto da ist, steht hier kein „fehlt".
+  if (!bereit) {
+    return (
+      <Seite titel={t("einst.titel")}>
+        <p className="text-[1.05rem] text-gedaempft">{t("allgemein.wirdGeholt")}</p>
+      </Seite>
+    );
+  }
 
   if (!bild) {
     return (

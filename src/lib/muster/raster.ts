@@ -42,8 +42,10 @@ export function bearbeitungUmschreiben(
 ): Int16Array {
   if (neuePalette.length === 0) return bearbeitung;
 
-  // Nur einmal je alter Farbe rechnen, nicht je Feld.
-  const umschreibung = new Int16Array(Math.max(1, altePalette.length)).fill(0);
+  // Nur einmal je alter Farbe rechnen, nicht je Feld. Abgelegt wird unter der
+  // Nummer der Farbe und nicht unter ihrer Stelle in der Liste: seit sich
+  // Farben dazunehmen und zusammenlegen lassen, ist das nicht mehr dasselbe.
+  const umschreibung = new Map<number, number>();
   for (let alt = 0; alt < altePalette.length; alt++) {
     const farbe: Lab = { L: altePalette[alt].L, a: altePalette[alt].a, b: altePalette[alt].b };
     let bester = 0;
@@ -59,7 +61,7 @@ export function bearbeitungUmschreiben(
         bester = neu;
       }
     }
-    umschreibung[alt] = bester;
+    umschreibung.set(altePalette[alt].index, neuePalette[bester].index);
   }
 
   const ergebnis = new Int16Array(bearbeitung.length);
@@ -73,7 +75,7 @@ export function bearbeitungUmschreiben(
       ergebnis[i] = LEER;
       continue;
     }
-    ergebnis[i] = alt < 0 ? -1 : (umschreibung[alt] ?? 0);
+    ergebnis[i] = alt < 0 ? -1 : (umschreibung.get(alt) ?? -1);
   }
   return ergebnis;
 }

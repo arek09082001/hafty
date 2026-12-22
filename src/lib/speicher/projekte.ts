@@ -30,10 +30,13 @@ import {
   entpacken,
   LADEN_PROJEKTE,
   LADEN_STAENDE,
+  type Arbeitsstand,
 } from "./browserspeicher";
 import { rasterEntpacken } from "./rle";
 import { vormerken } from "./abgleichliste";
-import { staendeKurz, staendeZaehlen, type Stand } from "./staende";
+import { staendeKurz, staendeZaehlen, standSichern, type Stand } from "./staende";
+import { zusammenfuehren } from "@/lib/muster/raster";
+import type { Platzierung } from "@/lib/muster/platzierung";
 import { einstellungenLesen, type Einstellungen, type PalettenEintrag } from "@/lib/muster/typen";
 import type { Ausschnitt } from "@/lib/muster/ausschnitt";
 
@@ -178,7 +181,9 @@ export async function projektMerken(argumente: {
 
     const satz: Projektsatz = {
       id: argumente.id,
-      name: argumente.name || vorher?.name || "",
+      // Der Name, den die Nutzerin vergeben hat, geht vor: sonst hieße das
+      // umbenannte Muster nach dem nächsten Sichern wieder „IMG_2024.jpg".
+      name: vorher?.name || argumente.name || "",
       angelegtAm: vorher?.angelegtAm ?? jetzt,
       zuletztAm: jetzt,
       bild,
@@ -217,6 +222,12 @@ export async function projektUmbenennen(id: string, name: string): Promise<boole
     const satz = (await db.get(LADEN_PROJEKTE, id)) as Projektsatz | undefined;
     if (!satz) return false;
     await db.put(LADEN_PROJEKTE, { ...satz, name: name.trim() });
+    // Wird gerade daran gearbeitet, trägt auch der Arbeitsstand den neuen
+    // Namen – er steht später auf dem Ausdruck.
+    const arbeit = await arbeitsstandLaden();
+    if (arbeit?.musterId === id) {
+      await arbeitsstandSichern({ ...arbeit, name: name.trim(), bildName: name.trim() });
+    }
     await vormerken("projekt", id);
     return true;
   } catch {
@@ -332,6 +343,54 @@ export async function projekteAufholen(): Promise<void> {
   }
 }
 
+/** Steht im Arbeitsstand etwas, das noch in keinem gespeicherten Stand ist? */
+function hatUngesichertes(arbeit: Arbeitsstand): boolean {
+  return arbeit.breite > 0 && arbeit.hoehe > 0 && arbeit.ungesichert !== false;
+}
+
+/**
+ * Den Arbeitsstand als Stand ablegen, bevor ein anderes Muster ihn ablöst.
+ *
+ * Es gibt nur einen Arbeitsstand. Wer malte, auf die Startseite ging und dort
+ * ein anderes Muster öffnete, überschrieb ihn – und damit alles seit dem
+ * letzten Stand. Steht nichts Ungesichertes darin, passiert hier nichts.
+ */
+export async function arbeitsstandBewahren(): Promise<boolean> {
+  const arbeit = await arbeitsstandLaden();
+  if (!arbeit || !arbeit.musterId || !hatUngesichertes(arbeit)) return true;
+
+  const einstellungen = einstellungenLesen(arbeit.einstellungen);
+  const gesichert = await standSichern({
+    musterId: arbeit.musterId,
+    elternId: arbeit.versionId,
+    name: arbeit.name,
+    beschriftung: "staende.vorWechsel",
+    gemerkt: false,
+    breite: arbeit.breite,
+    hoehe: arbeit.hoehe,
+    basis: arbeit.basis,
+    bearbeitung: arbeit.bearbeitung,
+    raster: zusammenfuehren(arbeit.basis, arbeit.bearbeitung),
+    palette: arbeit.palette,
+    einstellungen,
+    quellbild: null,
+    platzierungen: arbeit.platzierungen,
+  });
+  if (!gesichert) return false;
+
+  await projektMerken({
+    id: arbeit.musterId,
+    name: arbeit.bildName,
+    bild: arbeit.bild,
+    bildMasse: arbeit.bildMasse,
+    bildAusschnitt: arbeit.bildAusschnitt,
+    bildKennung: arbeit.bildKennung,
+    einstellungen,
+  });
+  await arbeitsstandSichern({ ...arbeit, versionId: gesichert.standId, ungesichert: false });
+  return true;
+}
+
 /**
  * Ein Projekt öffnen.
  *
@@ -340,7 +399,10 @@ export async function projekteAufholen(): Promise<void> {
  * gibt es nur einen Weg ins Muster hinein und keine zweite Mechanik, die mit
  * der ersten auseinanderlaufen könnte.
  *
- * Ohne `standId` wird der neueste Stand des Projekts genommen.
+ * Ohne `standId` wird der neueste Stand des Projekts genommen – es sei denn,
+ * der Arbeitsstand gehört schon zu diesem Projekt und enthält Arbeit, die noch
+ * in keinem Stand steht. Dann geht es genau dort weiter: sonst wäre alles, was
+ * seit dem letzten Stand von Hand gemalt wurde, mit dem Öffnen weg.
  */
 export async function projektOeffnen(id: string, standId?: string): Promise<boolean> {
   try {
@@ -348,11 +410,25 @@ export async function projektOeffnen(id: string, standId?: string): Promise<bool
     const projekt = (await db.get(LADEN_PROJEKTE, id)) as Projektsatz | undefined;
     if (!projekt) return false;
 
+    if (!standId) {
+      const arbeit = await arbeitsstandLaden();
+      if (arbeit && arbeit.musterId === id && hatUngesichertes(arbeit)) {
+        if (arbeit.bildName === projekt.name) return true;
+        return await arbeitsstandSichern({
+          ...arbeit,
+          name: projekt.name,
+          bildName: projekt.name,
+        });
+      }
+    }
+
     const stand = await neuesterOderGewaehlter(id, standId);
     if (!stand) return false;
 
+    if (!(await arbeitsstandBewahren())) return false;
+
     const entpackt = rasterEntpacken(await entpacken(stand.raster));
-    await arbeitsstandSichern({
+    return await arbeitsstandSichern({
       musterId: id,
       versionId: stand.id,
       name: projekt.name,
@@ -367,9 +443,10 @@ export async function projektOeffnen(id: string, standId?: string): Promise<bool
       bildMasse: projekt.bildMasse,
       bildAusschnitt: projekt.bildAusschnitt,
       bildKennung: projekt.bildKennung || crypto.randomUUID(),
+      platzierungen: stand.platzierungen ?? [],
+      ungesichert: false,
       gespeichertAm: Date.now(),
     });
-    return true;
   } catch {
     return false;
   }
@@ -382,6 +459,7 @@ type Standauszug = {
   raster: Uint8Array;
   palette: PalettenEintrag[];
   einstellungen?: Einstellungen;
+  platzierungen?: Platzierung[];
 };
 
 /** Den gewünschten Stand holen – oder, ohne Wunsch, den neuesten. */

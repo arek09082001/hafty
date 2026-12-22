@@ -29,7 +29,7 @@ import { useSprache } from "@/lib/sprache/SprachProvider";
 import { garnname } from "@/lib/farbe/farbwort";
 import { garnlaengeMeter, meterText } from "@/lib/druck/garnverbrauch";
 import { useMuster } from "@/lib/zustand/MusterProvider";
-import { cmText, sticheInCm } from "@/lib/muster/typen";
+import { cmText, LEER, sticheInCm } from "@/lib/muster/typen";
 import {
   allesWiederSticken,
   ausschnittEinsetzen,
@@ -62,6 +62,7 @@ import {
   platzierungBeiFeld,
   platzierungMaske,
   unberuehrt,
+  type Platzierung,
 } from "@/lib/muster/platzierung";
 import {
   STANDARD_AEHNLICHKEIT,
@@ -83,6 +84,7 @@ import { zusammenfuehren } from "@/lib/muster/raster";
 
 export function MusterAnsehen() {
   const {
+    bereit,
     bild,
     muster,
     raster,
@@ -159,6 +161,14 @@ export function MusterAnsehen() {
     ausMotiv: boolean;
     /** Der Name des Motivs – er steht später an der Platzierung. */
     name: string | null;
+    /**
+     * Das eingesetzte Motiv, das hier gerade umgelegt wird.
+     *
+     * Aus dem Muster genommen wird es erst mit „Hier einsetzen". Bis dahin ist
+     * es nur nicht zu sehen: wer es sich anders überlegt, findet es nach
+     * „Abbrechen" genau dort wieder, wo es lag.
+     */
+    aufgenommen: Platzierung | null;
   } | null>(null);
   /**
    * Welches eingesetzte Motiv gerade angefasst ist.
@@ -475,6 +485,24 @@ export function MusterAnsehen() {
     setBereich("bearbeiten");
   };
 
+  /**
+   * Das Stück, wie es gerade auf der Leinwand liegt: die Quelle auf der
+   * gewählten Stufe. Gerechnet wird nur, wenn sich Quelle oder Stufe
+   * ändern – beim bloßen Verschieben bleibt es dasselbe.
+   */
+  const vorschauQuelle = vorschau?.quelle ?? null;
+  const vorschauStufe = vorschau?.stufe ?? STUECK_STUFE_NORMAL;
+  const vorschauWinkel = vorschau?.winkel ?? 0;
+  /** Die Quelle im gewählten Winkel – Grundlage für Maße und Stufen. */
+  const vorschauBasis = useMemo(
+    () => (vorschauQuelle ? drehenGrad(vorschauQuelle, vorschauWinkel) : null),
+    [vorschauQuelle, vorschauWinkel],
+  );
+  const vorschauStueck = useMemo(
+    () => (vorschauBasis ? skalieren(vorschauBasis, STUECK_STUFEN[vorschauStufe]) : null),
+    [vorschauBasis, vorschauStufe],
+  );
+
   // ---------------------------------------------------------------------
   // Zeigerbehandlung
   // ---------------------------------------------------------------------
@@ -500,7 +528,13 @@ export function MusterAnsehen() {
           schiebeGriff.current = { dx: e.x - vorschau.x, dy: e.y - vorschau.y };
         }
         const griff = schiebeGriff.current ?? { dx: 0, dy: 0 };
-        setVorschau((v) => (v ? { ...v, x: e.x - griff.dx, y: e.y - griff.dy } : v));
+        // Ein Zipfel bleibt immer auf dem Muster: ganz hinausgeschoben wäre
+        // das Stück nicht mehr zu sehen und nicht mehr zu greifen.
+        const w = vorschauStueck?.w ?? 1;
+        const h = vorschauStueck?.h ?? 1;
+        const x = Math.max(1 - w, Math.min(breite - 1, e.x - griff.dx));
+        const y = Math.max(1 - h, Math.min(hoehe - 1, e.y - griff.dy));
+        setVorschau((v) => (v ? { ...v, x, y } : v));
         return;
       }
 
@@ -610,7 +644,11 @@ export function MusterAnsehen() {
         case "malen": {
           // Ohne eine einzige Farbe – die leere Kanwa, bevor etwas gewählt
           // wurde – gäbe der Pinsel eine Nummer auf, die es nicht gibt.
-          if (muster.palette.length === 0) return;
+          // Statt nichts zu tun, geht das Fenster auf, in dem man eine wählt.
+          if (muster.palette.length === 0) {
+            if (!e.gedrueckt) setFarbeDazuOffen(true);
+            return;
+          }
           const bisher = e.beginn ? new Map<number, number>() : new Map(malSpur ?? []);
           const vorheriges = spur.current[spur.current.length - 1];
           const felder =
@@ -638,8 +676,11 @@ export function MusterAnsehen() {
         }
 
         case "fuellen": {
+          if (muster.palette.length === 0) {
+            if (!e.gedrueckt) setFarbeDazuOffen(true);
+            return;
+          }
           if (!e.beginn) return;
-          if (muster.palette.length === 0) return;
           const flaecheAuswahl = gleicheFlaecheAuswaehlen(raster, breite, e.x, e.y);
           if (flaecheAuswahl.anzahl === 0) return;
           const { indizes, werte } = auswahlFuellen(flaecheAuswahl, farbeSicher);
@@ -652,6 +693,7 @@ export function MusterAnsehen() {
       muster,
       raster,
       vorschau,
+      vorschauStueck,
       werkzeug,
       farbeSicher,
       malSpur,
@@ -666,12 +708,25 @@ export function MusterAnsehen() {
 
   // Was auf der Leinwand steht: das zusammengeführte Raster, überlagert von
   // dem Pinselstrich, der gerade noch gezogen wird.
+  //
+  // Wird ein eingesetztes Motiv gerade umgelegt, ist es an seiner alten Stelle
+  // nicht zu sehen – darunter steht, was vorher dort war.
+  const aufgenommen = vorschau?.aufgenommen ?? null;
   const anzeigeRaster = useMemo(() => {
-    if (!raster || !malSpur || malSpur.size === 0) return raster;
+    if (!raster || !muster) return raster;
+    if (aufgenommen) {
+      const kopie = Uint16Array.from(raster);
+      const { indizes, werte } = platzierungAufheben(aufgenommen, muster.bearbeitung);
+      indizes.forEach((feld, i) => {
+        kopie[feld] = werte[i] >= 0 ? werte[i] : muster.basis[feld];
+      });
+      return kopie;
+    }
+    if (!malSpur || malSpur.size === 0) return raster;
     const kopie = Uint16Array.from(raster);
     for (const [feld, wert] of malSpur) kopie[feld] = wert;
     return kopie;
-  }, [raster, malSpur]);
+  }, [raster, malSpur, muster, aufgenommen]);
 
   /**
    * Die Garnliste, wie sie angezeigt wird: nur Farben, die auch vorkommen.
@@ -711,23 +766,13 @@ export function MusterAnsehen() {
 
   /** Wie viele Felder bleiben frei, werden also nicht gestickt? */
   const freieStellen = useMemo(() => (raster ? freieFelder(raster) : 0), [raster]);
-
   /**
-   * Das Stück, wie es gerade auf der Leinwand liegt: die Quelle auf der
-   * gewählten Stufe. Gerechnet wird nur, wenn sich Quelle oder Stufe
-   * ändern – beim bloßen Verschieben bleibt es dasselbe.
+   * Lässt sich davon etwas wieder sticken? Auf einer leeren Kanwa ist alles
+   * frei, ohne dass je etwas weggelassen wurde – dort täte der Knopf nichts.
    */
-  const vorschauQuelle = vorschau?.quelle ?? null;
-  const vorschauStufe = vorschau?.stufe ?? STUECK_STUFE_NORMAL;
-  const vorschauWinkel = vorschau?.winkel ?? 0;
-  /** Die Quelle im gewählten Winkel – Grundlage für Maße und Stufen. */
-  const vorschauBasis = useMemo(
-    () => (vorschauQuelle ? drehenGrad(vorschauQuelle, vorschauWinkel) : null),
-    [vorschauQuelle, vorschauWinkel],
-  );
-  const vorschauStueck = useMemo(
-    () => (vorschauBasis ? skalieren(vorschauBasis, STUECK_STUFEN[vorschauStufe]) : null),
-    [vorschauBasis, vorschauStufe],
+  const etwasWeggelassen = useMemo(
+    () => (muster ? muster.basis.some((f, i) => f !== LEER && muster.bearbeitung[i] === LEER) : false),
+    [muster],
   );
 
   // ---------------------------------------------------------------------
@@ -749,6 +794,7 @@ export function MusterAnsehen() {
       winkel: 0,
       ausMotiv,
       name,
+      aufgenommen: null,
       x: Math.max(0, Math.floor((muster.breite - stueck.w) / 2)),
       y: Math.max(0, Math.floor((muster.hoehe - stueck.h) / 2)),
     });
@@ -767,36 +813,59 @@ export function MusterAnsehen() {
       vorschau.y,
     );
 
-    if (indizes.length > 0) {
-      /**
-       * Das Stück wird nicht nur ins Raster geschrieben, sondern **gemerkt**:
-       * wo es liegt, was dort vorher stand und aus welcher Vorlage es kam.
-       * Damit bleibt es ein Motiv und wird nicht zu einer Handvoll gefärbter
-       * Felder – ein Tipp darauf nimmt es später wieder auf.
-       */
-      const platzierung = platzierungAnlegen(
-        indizes,
-        indizes.map((feld) => muster.bearbeitung[feld]),
-        werte,
-        muster.breite,
-        {
-          ausMotiv: vorschau.ausMotiv,
-          name: vorschau.name,
-          quelle: vorschau.quelle,
-          stufe: vorschau.stufe,
-          winkel: vorschau.winkel,
-        },
-      );
-      felderAendern("schrittname.stueckEingesetzt", indizes, werte, { an: platzierung });
-      setGewaehltePlatzierung(platzierung.id);
+    // Liegt kein einziger Stich auf dem Muster, gibt es nichts einzusetzen –
+    // das Stück bleibt in der Hand, statt spurlos zu verschwinden.
+    if (indizes.length === 0) {
+      melden(t("editor.einsetzenMeldung"));
+      return;
     }
+
+    /**
+     * Wurde ein liegendes Motiv umgelegt, kommt es in **demselben** Schritt
+     * von seiner alten Stelle weg. Ein „Rückgängig" bringt es dorthin zurück.
+     */
+    const alt = vorschau.aufgenommen;
+    const weg = alt ? platzierungAufheben(alt, muster.bearbeitung) : { indizes: [], werte: [] };
+    const danach = new Map<number, number>(weg.indizes.map((feld, i) => [feld, weg.werte[i]]));
+    const vorher = indizes.map((feld) => danach.get(feld) ?? muster.bearbeitung[feld]);
+    indizes.forEach((feld, i) => danach.set(feld, werte[i]));
+
+    /**
+     * Das Stück wird nicht nur ins Raster geschrieben, sondern **gemerkt**:
+     * wo es liegt, was dort vorher stand und aus welcher Vorlage es kam.
+     * Damit bleibt es ein Motiv und wird nicht zu einer Handvoll gefärbter
+     * Felder – ein Tipp darauf nimmt es später wieder auf.
+     */
+    const platzierung = platzierungAnlegen(
+      indizes,
+      vorher,
+      werte,
+      muster.breite,
+      {
+        ausMotiv: vorschau.ausMotiv,
+        name: vorschau.name,
+        quelle: vorschau.quelle,
+        stufe: vorschau.stufe,
+        winkel: vorschau.winkel,
+      },
+    );
+    // An genau dieselbe Stelle zurückgelegt: dann ändert sich nichts, und
+    // das Motiv bleibt das, das es war.
+    const geaendert = [...danach].some(([feld, wert]) => muster.bearbeitung[feld] !== wert);
+    if (geaendert) {
+      felderAendern("schrittname.stueckEingesetzt", [...danach.keys()], [...danach.values()], {
+        an: platzierung,
+        ab: alt ?? undefined,
+      });
+    }
+    setGewaehltePlatzierung(geaendert || !alt ? platzierung.id : alt.id);
 
     // Ein eingesetztes Motiv ist ein großer Schritt und wird gesichert.
     const warMotiv = vorschau.ausMotiv;
     setVorschau(null);
     setAuswahl(null);
     alleWeg();
-    if (warMotiv && indizes.length > 0) {
+    if (warMotiv) {
       window.setTimeout(() => void standAnlegen("staende.motivEingesetzt"), 0);
     }
   };
@@ -836,7 +905,10 @@ export function MusterAnsehen() {
         indizes.map(() => ziel),
       );
     }
-    paletteErsetzen(muster.palette.filter((e) => e.index !== alt));
+    // Aus der Palette genommen wird die alte Farbe nicht: ohne Stiche steht sie
+    // ohnehin nicht mehr in der Liste, und wer die Zusammenlegung rückgängig
+    // macht, bekommt seine Stiche in ihrer Farbe wieder statt leeren Stoffs.
+    setFrischeFarben((bisher) => bisher.filter((index) => index !== alt));
     setFarbe(ziel);
 
     const name = (index: number) => {
@@ -877,9 +949,6 @@ export function MusterAnsehen() {
       return;
     }
 
-    const { indizes, werte } = platzierungAufheben(p, muster.bearbeitung);
-    felderAendern("schrittname.stueckAufgenommen", indizes, werte, { ab: p });
-
     setVorschau({
       quelle: stueck,
       // Eine unberührte Vorlage kommt mit ihrer Stufe und ihrem Winkel
@@ -890,6 +959,7 @@ export function MusterAnsehen() {
       y: p.y0,
       ausMotiv: p.ausMotiv,
       name: p.name,
+      aufgenommen: p,
     });
     setGewaehltePlatzierung(null);
     setAuswahl(null);
@@ -1045,11 +1115,19 @@ export function MusterAnsehen() {
     melden(t("editor.wiederAllesGestickt"), "erfolg");
   };
 
+  const motivWirdGespeichert = useRef(false);
   const motivMerken = async () => {
     if (!muster || !raster || !auswahl || auswahl.anzahl === 0) return;
     const stueck = ausschnittHerausloesen(raster, muster.breite, auswahl, muster.palette);
     if (!stueck) return;
-    const gespeichert = await motivSpeichern(motivName.trim() || "Motiv", stueck);
+    // Zweimal getippt ist trotzdem nur ein Motiv.
+    if (motivWirdGespeichert.current) return;
+    motivWirdGespeichert.current = true;
+    const gespeichert = await motivSpeichern(
+      motivName.trim() || t("motive.ohneNamen"),
+      stueck,
+    );
+    motivWirdGespeichert.current = false;
     setMotivNameOffen(false);
     setMotivName("");
     if (gespeichert) {
@@ -1145,7 +1223,7 @@ export function MusterAnsehen() {
       melden(t("staende.fehlerHolen"), "fehler");
       return;
     }
-    standUebernehmen(stand, {
+    const geklappt = await standUebernehmen(stand, {
       breite: inhalt.breite,
       hoehe: inhalt.hoehe,
       basis: inhalt.basis,
@@ -1161,6 +1239,10 @@ export function MusterAnsehen() {
       // Ein wiederhergestellter Stand gehört weiter zum selben Bild.
       bildKennung: muster.bildKennung,
     }, inhalt.platzierungen);
+    if (!geklappt) {
+      melden(t("staende.fehlerMerken"), "fehler");
+      return;
+    }
     setAuswahl(null);
     setGewaehltePlatzierung(null);
     tippsVergessen();
@@ -1182,8 +1264,9 @@ export function MusterAnsehen() {
    */
   const garnSetzen = async (garn: GarnMitVorrat) => {
     if (!muster || garnwechsel === null) return;
-    const alt = muster.palette[garnwechsel];
-    if (!alt) return;
+    // Gesucht wird über die Nummer der Farbe, nicht über ihre Stelle in der
+    // Liste – nach dem Zusammenlegen oder Dazunehmen ist das zweierlei.
+    if (!muster.palette.some((e) => e.index === garnwechsel)) return;
 
     const neuePalette = muster.palette.map((eintrag) =>
       eintrag.index === garnwechsel
@@ -1231,6 +1314,15 @@ export function MusterAnsehen() {
   };
 
   // ---------------------------------------------------------------------
+
+  // Noch wird nachgesehen, woran zuletzt gearbeitet wurde.
+  if (!bereit) {
+    return (
+      <Seite titel={t("editor.titel")}>
+        <p className="text-[1.05rem] text-gedaempft">{t("allgemein.wirdGeholt")}</p>
+      </Seite>
+    );
+  }
 
   if (!muster || !anzeigeRaster || !ausDiesemBild) {
     /* Das Foto ist da, das Muster wird gerade daraus gerechnet. Zu sehen ist
@@ -1308,7 +1400,7 @@ export function MusterAnsehen() {
               art="neben"
               klein
               onClick={rueckgaengig}
-              disabled={!kannRueckgaengig}
+              disabled={!kannRueckgaengig || vorschau !== null}
               title={letzterSchrittTitel ? t(letzterSchrittTitel) : undefined}
             >
               {t("editor.rueckgaengig")}
@@ -1317,13 +1409,21 @@ export function MusterAnsehen() {
               art="neben"
               klein
               onClick={wiederholen}
-              disabled={!kannWiederholen}
+              disabled={!kannWiederholen || vorschau !== null}
               title={naechsterSchrittTitel ? t(naechsterSchrittTitel) : undefined}
             >
               {t("editor.wiederholen")}
             </Knopf>
           </div>
-          <KnopfLink art="haupt" href="/schritt/drucken">
+          {/* Liegt noch ein Stück in der Hand, wird es dort eingesetzt, wo es
+              zu sehen ist – auf dem Ausdruck soll stehen, was hier steht. */}
+          <KnopfLink
+            art="haupt"
+            href="/schritt/drucken"
+            onClick={() => {
+              if (vorschau) vorschauFestschreiben();
+            }}
+          >
             {t("editor.weiterDrucken")}
           </KnopfLink>
         </>
@@ -1685,7 +1785,7 @@ export function MusterAnsehen() {
                         sichtbar sein – und zwar nicht nur über „Rückgängig",
                         das nach ein paar weiteren Schritten nicht mehr
                         hinreicht. */}
-                    {freieStellen > 0 ? (
+                    {etwasWeggelassen ? (
                       <Abschnitt
                         titel={t("editor.freieFelderTitel")}
                         hinweis={t("editor.freieFelder", { anzahl: zahl(freieStellen) })}
@@ -1922,7 +2022,7 @@ export function MusterAnsehen() {
       >
         <Garnwahl
           garne={alleGarne}
-          markiert={(g) => garnwechsel !== null && muster.palette[garnwechsel]?.garn?.id === g.id}
+          markiert={(g) => muster.palette.find((e) => e.index === garnwechsel)?.garn?.id === g.id}
           markierungText={t("garne.jetztGewaehlt")}
           onWaehlen={garnSetzen}
           hoehe="max-h-[40vh]"
@@ -1944,6 +2044,11 @@ export function MusterAnsehen() {
           id="motivname"
           value={motivName}
           onChange={(e) => setMotivName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            void motivMerken();
+          }}
           placeholder={t("editor.motivNamePlatzhalter")}
           className="min-h-[60px] w-full rounded-xl border-2 border-tinte bg-white px-4 text-[1.15rem]"
         />
