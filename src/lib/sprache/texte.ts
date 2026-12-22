@@ -423,7 +423,7 @@ export const TEXTE = {
   "druck.seiteGarnliste": "Lista nici z symbolem, numerem, nazwą koloru, liczbą ściegów i zapotrzebowaniem",
   "druck.seitenFarbe": "Wzór w kolorze na {anzahl} kartkach, czyli razem {gesamt} kartek",
   "druck.blaetterHinweis":
-    "Kartki zachodzą na siebie o dwa rzędy. Co dziesiąta linia jest grubsza, a na brzegach stoją numery rzędów.",
+    "Każdy ścieg jest tylko na jednej kartce, a kartki układa się brzegiem do brzegu. Co dziesiąta linia jest grubsza, a na brzegach stoją numery rzędów.",
   "druck.brauchenSie": "To będzie Pani potrzebne",
   "druck.stoff": "Kanwa",
   "druck.stoffMasse": "Aida {zaehlung}, co najmniej {breite} cm × {hoehe} cm",
@@ -441,7 +441,7 @@ export const TEXTE = {
   "pdf.sticheFarben": "{breite} × {hoehe} ściegów · {farben} kolorów",
   "pdf.blaetterZusammen": "Tak układają się kartki",
   "pdf.blaetterHinweis":
-    "Kartek: {anzahl}, każda z zakładką {ueberlappung} rzędów. Oznaczenie stoi na dole każdej kartki.",
+    "Kartek: {anzahl}. Każdy ścieg jest tylko na jednej kartce. Oznaczenie stoi na dole każdej kartki.",
   "pdf.einBlatt": "Cały wzór mieści się na jednej kartce.",
   "pdf.garnliste": "Moje nici",
   "pdf.garnlisteKopf": "{anzahl} kolorów · {name}",

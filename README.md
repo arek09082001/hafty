@@ -730,8 +730,10 @@ scripts                 Garnfarben ableiten, Katalog und Symbole erzeugen
    Garnverbrauch in Metern
 3. Das Muster in Farbe mit Symbolen, Blatt für Blatt
 
-Die Blätter überlappen sich um zwei Reihen, jede zehnte Rasterlinie ist
-dicker, und an den Rändern stehen die Reihen- und Spaltennummern. Die
+Jeder Stich steht auf genau einem Blatt: die Blätter überlappen sich nicht,
+sondern stoßen Kante an Kante, und das Muster verteilt sich gleichmäßig
+darauf. Jede zehnte Rasterlinie ist dicker, und oben und links stehen die
+Reihen- und Spaltennummern. Die
 Zehnerlinien werden ab dem Ursprung des Musters gezählt, nicht ab dem
 Blattrand – sonst passten sie beim Zusammenlegen nicht zusammen.
 
