@@ -66,7 +66,8 @@ export function Dialog({
       if (feld instanceof HTMLInputElement || feld instanceof HTMLTextAreaElement) feld.select();
       return;
     }
-    ersterKnopf.current?.focus();
+    // Ohne Blättern: in einem hohen Fenster stünde sonst gleich das Ende da.
+    ersterKnopf.current?.focus({ preventScroll: true });
   }, [offen]);
 
   useEffect(() => {
@@ -87,7 +88,7 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-label={titel}
-        className="w-full max-w-[640px] rounded-2xl border-2 border-tinte bg-white p-7 shadow-2xl"
+        className="max-h-full w-full max-w-[640px] overflow-y-auto rounded-2xl border-2 border-tinte bg-white p-7 shadow-2xl"
       >
         <h2 className="text-[1.5rem] font-bold leading-tight">{titel}</h2>
         {text ? <p className="mt-3 text-[1.05rem]">{text}</p> : null}

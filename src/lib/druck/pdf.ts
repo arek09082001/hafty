@@ -68,7 +68,7 @@ export type Druckauftrag = {
   zahl: (n: number) => string;
   landeskennung: string;
   /** Wird bei jedem Abschnitt aufgerufen, damit die Seite etwas anzeigen kann. */
-  melden?: (text: Textschluessel, anteil: number) => void;
+  melden?: (text: Textschluessel, anteil: number, werte?: Record<string, string>) => void;
 };
 
 type Blattplan = {
@@ -144,14 +144,16 @@ function kopfzeileZeichnen(
   zeile2: string,
   zeile3: string,
 ) {
-  seite.drawText(titel, {
+  // Ein langer Dateiname liefe sonst über den Blattrand hinaus.
+  const platz = SEITE_BREITE - 2 * RAND;
+  seite.drawText(kuerzen(titel, fett, 14, platz), {
     x: RAND,
     y: SEITE_HOEHE - RAND - 14,
     size: 14,
     font: fett,
     color: SCHWARZ,
   });
-  seite.drawText(zeile2, {
+  seite.drawText(kuerzen(zeile2, normal, 10, platz), {
     x: RAND,
     y: SEITE_HOEHE - RAND - 30,
     size: 10,
@@ -159,7 +161,7 @@ function kopfzeileZeichnen(
     color: SCHWARZ,
   });
   if (zeile3) {
-    seite.drawText(zeile3, {
+    seite.drawText(kuerzen(zeile3, normal, 10, platz), {
       x: RAND,
       y: SEITE_HOEHE - RAND - 44,
       size: 10,
@@ -294,6 +296,37 @@ function rasterBlattZeichnen(
   });
 }
 
+/** Zeilenhöhe und Anfang der Garnliste – daran hängt auch die Seitenzahl. */
+const GARN_ZEILE = 22;
+// Die Kopfzeile hat drei Zeilen, deshalb beginnt die Tabelle ein Stück
+// darunter – sonst schöbe sich die dritte Zeile in die Spaltentitel.
+const GARN_OBEN = SEITE_HOEHE - RAND - KOPF_HOEHE - 18;
+/** Unter dieser Höhe fängt eine neue Seite an. */
+const GARN_UNTEN = RAND + 30;
+
+/**
+ * Auf wie vielen Seiten die Garnliste steht. Gezählt wird mit derselben
+ * Rechnung, mit der `legendeZeichnen` umbricht – samt der Zeile für die Summe.
+ */
+function garnlistenSeiten(farben: number): number {
+  const anfang = GARN_OBEN - 14 - GARN_ZEILE;
+  let seiten = 1;
+  let y = anfang;
+  for (let i = 0; i < farben; i++) {
+    if (y < GARN_UNTEN) {
+      seiten++;
+      y = anfang;
+    }
+    y -= GARN_ZEILE;
+  }
+  return y < GARN_UNTEN ? seiten + 1 : seiten;
+}
+
+/** Wie viele Seiten insgesamt aus dem Drucker kommen. */
+export function seitenzahl(breite: number, hoehe: number, farben: number): number {
+  return 1 + garnlistenSeiten(farben) + blattanzahl(breite, hoehe);
+}
+
 /** Die Garnliste. Läuft bei vielen Farben über mehrere Seiten weiter. */
 function legendeZeichnen(
   pdf: PDFDocument,
@@ -301,12 +334,9 @@ function legendeZeichnen(
   normal: PDFFont,
   auftrag: Druckauftrag,
 ) {
-  const zeilenHoehe = 22;
-  // Die Kopfzeile hat drei Zeilen, deshalb beginnt die Tabelle ein Stück
-  // darunter – sonst schöbe sich die dritte Zeile in die Spaltentitel.
-  const TABELLE_OBEN = SEITE_HOEHE - RAND - KOPF_HOEHE - 18;
+  const zeilenHoehe = GARN_ZEILE;
   let seite = pdf.addPage([SEITE_BREITE, SEITE_HOEHE]);
-  let y = TABELLE_OBEN;
+  let y = GARN_OBEN;
 
   const t = auftrag.t;
 
@@ -338,9 +368,9 @@ function legendeZeichnen(
   kopf();
 
   for (const eintrag of auftrag.palette) {
-    if (y < RAND + 30) {
+    if (y < GARN_UNTEN) {
       seite = pdf.addPage([SEITE_BREITE, SEITE_HOEHE]);
-      y = TABELLE_OBEN;
+      y = GARN_OBEN;
       kopf();
     }
 
@@ -421,9 +451,9 @@ function legendeZeichnen(
     (s, e) => s + garnlaengeMeter(e.stiche, auftrag.stoffzaehlung),
     0,
   );
-  if (y < RAND + 30) {
+  if (y < GARN_UNTEN) {
     seite = pdf.addPage([SEITE_BREITE, SEITE_HOEHE]);
-    y = TABELLE_OBEN;
+    y = GARN_OBEN;
   }
   seite.drawText(
     t("pdf.summe", {
@@ -508,7 +538,13 @@ async function vorschauSeite(
 
   const png = await vorschauPng(auftrag);
   const platzBreite = SEITE_BREITE - 2 * RAND;
-  const platzHoehe = SEITE_HOEHE - 2 * RAND - KOPF_HOEHE - 150;
+  // Der Blattplan darunter hat Platz für drei Reihen. Gibt es mehr, werden
+  // seine Kästchen flacher, und reicht das nicht, gibt das Bild etwas ab –
+  // sonst liefe der Plan in den Hinweis und über den unteren Rand hinaus.
+  const reihenImPlan = plan.blaetter.length > 1 ? plan.blaetterSenkrecht : 0;
+  const feldHoehe = Math.min(24, Math.max(14, 92 / Math.max(1, reihenImPlan) - 4));
+  const mehrPlatz = Math.max(0, reihenImPlan * (feldHoehe + 4) - 92);
+  const platzHoehe = SEITE_HOEHE - 2 * RAND - KOPF_HOEHE - 150 - mehrPlatz;
 
   if (png) {
     const bild = await pdf.embedPng(png);
@@ -524,7 +560,7 @@ async function vorschauSeite(
   }
 
   // --- Blattplan, wenn es mehr als ein Blatt gibt -------------------------
-  let y = RAND + 130;
+  let y = RAND + 130 + mehrPlatz;
   if (plan.blaetter.length > 1) {
     seite.drawText(auftrag.t("pdf.blaetterZusammen"), {
       x: RAND,
@@ -536,7 +572,6 @@ async function vorschauSeite(
     y -= 12;
 
     const feldBreite = 34;
-    const feldHoehe = 24;
     for (let reihe = 0; reihe < plan.blaetterSenkrecht; reihe++) {
       for (let spalte = 0; spalte < plan.blaetterWaagerecht; spalte++) {
         const x = RAND + spalte * (feldBreite + 4);
@@ -634,6 +669,7 @@ export async function musterAlsPdf(auftrag: Druckauftrag): Promise<Blob> {
     melden(
       "arbeit.blattZeichnen",
       0.3 + (fertig / gesamt) * 0.6,
+      { nummer: String(fertig), gesamt: String(gesamt) },
     );
     // Dem Browser kurz Luft lassen, damit die Anzeige nachkommt.
     await new Promise((auf) => setTimeout(auf, 0));

@@ -121,6 +121,7 @@ export function Staendeleiste({
 
   async function wiederherstellen() {
     if (!vorschau) return;
+    if (stelltWiederHer) return;
     setStelltWiederHer(true);
     await onWiederherstellen(vorschau);
     setStelltWiederHer(false);
@@ -177,7 +178,7 @@ export function Staendeleiste({
                     />
                   ) : (
                     <span className="flex h-[120px] w-[140px] items-center justify-center rounded-lg border border-linie bg-hinweis text-[0.9rem]">
-                      ohne Bild
+                      {t("staende.ohneBild")}
                     </span>
                   )}
                   <span className="text-center text-[0.95rem] font-semibold leading-tight">

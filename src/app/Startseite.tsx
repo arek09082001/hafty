@@ -9,6 +9,7 @@ import { Seite } from "@/components/Seite";
 import { Knopf, KnopfLink } from "@/components/Knopf";
 import { Hinweis } from "@/components/Hinweis";
 import { Dialog } from "@/components/Dialog";
+import { useMeldungen } from "@/components/Meldungen";
 import { Vergleich } from "@/components/Vergleich";
 import { Sicherungszeichen } from "@/components/Sicherungszeichen";
 import { projektLoeschen, projektOeffnen, projekteLaden, type Projektuebersicht } from "@/lib/speicher/projekte";
@@ -35,6 +36,7 @@ import { useSprache } from "@/lib/sprache/SprachProvider";
 export function Startseite() {
   const { t, zahl } = useSprache();
   const { zustand: abgleich, jetztSichern } = useAbgleich();
+  const { melden } = useMeldungen();
   const router = useRouter();
   const [projekte, setProjekte] = useState<Projektuebersicht[] | null>(null);
   const [oeffnetGerade, setOeffnetGerade] = useState<string | null>(null);
@@ -65,11 +67,13 @@ export function Startseite() {
       return;
     }
     setOeffnetGerade(null);
+    melden(t("verwalten.fehlerOeffnen"), "fehler");
   }
 
   async function loeschen() {
     if (!zumLoeschen) return;
-    await projektLoeschen(zumLoeschen.id);
+    const weg = await projektLoeschen(zumLoeschen.id);
+    if (!weg) melden(t("verwalten.fehlerLoeschen"), "fehler");
     setZumLoeschen(null);
     neuLaden();
     // Gelöscht heißt gelöscht: das gehört sofort auch aus der Sicherung
@@ -120,7 +124,7 @@ export function Startseite() {
                   {t("start.alleVerwalten")}
                 </Link>
               </div>
-              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {projekte.map((projekt) => (
                   <li
                     key={projekt.id}

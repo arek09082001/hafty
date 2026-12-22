@@ -97,7 +97,8 @@ export function MusterVerwalten() {
 
   async function loeschen() {
     if (!zumLoeschen) return;
-    await projektLoeschen(zumLoeschen.id);
+    const weg = await projektLoeschen(zumLoeschen.id);
+    if (!weg) melden(t("verwalten.fehlerLoeschen"), "fehler");
     setZumLoeschen(null);
     neuLaden();
     // Gelöscht heißt gelöscht: das gehört sofort auch aus der Sicherung

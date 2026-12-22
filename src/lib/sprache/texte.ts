@@ -12,7 +12,8 @@
  * ebenso; sie hier umzubenennen hiesse, jede Fundstelle in der App
  * anzufassen, ohne dass sich etwas ändert.
  *
- * Platzhalter stehen in geschweiften Klammern: {anzahl}, {name}.
+ * Platzhalter stehen in geschweiften Klammern: {anzahl}, {name}. Das passende
+ * Wort zur Zahl steht als {anzahl|kolor|kolory|kolorów} dahinter.
  */
 
 export const TEXTE = {
@@ -77,7 +78,7 @@ export const TEXTE = {
     "Jak szeroki ma być wzór, na jakiej kanwie Pani haftuje i ile kolorów może mieć? Gotowy rozmiar w centymetrach widać poniżej od razu.",
   "einst.fehltBild": "Do tego kroku brakuje jeszcze zdjęcia.",
   "einst.fehltBildText":
-    "Nie wybrano jeszcze zdjęcia. Proszę cofnąć się o krok i wybrać zdjęcie albo przykładowy obrazek.",
+    "Nie wybrano jeszcze zdjęcia. Proszę cofnąć się o krok i wybrać zdjęcie.",
   "einst.zurueckBild": "Wróć do zdjęcia",
   "einst.zurueckBildAussuchen": "Wróć do wyboru zdjęcia",
   "einst.musterErstellen": "Utwórz wzór",
@@ -135,7 +136,7 @@ export const TEXTE = {
   "editor.gitterAn": "Kratka wł.",
   "editor.gitterAus": "Kratka wył.",
   // Podgląd haftu: wzór jako gotowa robota, a nie jako plan w kratkę.
-  "editor.sticheAn": "Jak w haftcie",
+  "editor.sticheAn": "Jak w hafcie",
   "editor.sticheAus": "Jak w kratce",
   "editor.einSchrittZurueck": "Krok wstecz",
   "editor.rueckgaengig": "Cofnij",
@@ -148,7 +149,7 @@ export const TEXTE = {
     "Proszę dotknąć kafelka. Tym kolorem będzie malowane i wypełniane.",
   "editor.gewaehlteFarbe": "Wybrany: {garn}",
   "editor.leinwandBeschriftung": "Pani wzór, {breite} na {hoehe} ściegów",
-  "editor.ausgewaehlt": "Zaznaczono {anzahl} ściegów",
+  "editor.ausgewaehlt": "Zaznaczono {anzahl} {anzahl|ścieg|ściegi|ściegów}",
   "auswahl.soGehts": "Jak zaznaczyć",
   "auswahl.danach": "Gdy coś jest zaznaczone, można tutaj:",
   "auswahl.danachSticken": "haftować tylko to miejsce, a resztę pominąć",
@@ -170,12 +171,12 @@ export const TEXTE = {
   "editor.wiederAllesSticken": "Znów haftuj wszystko",
   "editor.wiederAllesGestickt": "Znów haftowane jest wszystko.",
   "editor.freieFelderTitel": "Wybrany sam motyw",
-  "editor.freieFelder": "{anzahl} pól zostaje pustych – tam się nie haftuje.",
+  "editor.freieFelder": "{anzahl} {anzahl|pole zostaje puste|pola zostają puste|pól zostaje pustych} – tam się nie haftuje.",
   "editor.auswahlAufheben": "Usuń zaznaczenie",
   "editor.kopiert": "Skopiowany kawałek",
   "editor.kopiertHinweis": "Skopiowano kawałek {w} × {h} ściegów.",
   "editor.kopieEinfuegen": "Wstaw kopię",
-  "editor.kopiertMeldung": "Skopiowano {anzahl} ściegów. Proszę teraz dotknąć „Wstaw kopię”.",
+  "editor.kopiertMeldung": "Skopiowano {anzahl} {anzahl|ścieg|ściegi|ściegów}. Proszę teraz dotknąć „Wstaw kopię”.",
   "editor.stueckEinsetzen": "Wstawianie kawałka",
   "editor.stueckSchieben":
     "Proszę przesunąć kawałek palcem we właściwe miejsce. Przyciskami „Zmniejsz kawałek” i „Powiększ kawałek” zmienia się jego rozmiar.",
@@ -311,7 +312,7 @@ export const TEXTE = {
 
   "legende.eigeneFarbe": "Własny kolor",
   "legende.stiche": "ściegów",
-  "legende.sticheUndGarn": "nici · {stiche} ściegów",
+  "legende.sticheUndGarn": "nici · {stiche} {stiche|ścieg|ściegi|ściegów}",
   "legende.anderesGarn": "Inna nitka",
   "legende.anderesGarnFuer": "Inna nitka zamiast {garn}",
 
@@ -319,15 +320,16 @@ export const TEXTE = {
   "motive.wirdGeholt": "Pobieranie motywów …",
   "motive.keine":
     "Nie ma jeszcze żadnych motywów. Proszę zaznaczyć obszar we wzorze i dotknąć „Zapamiętaj jako motyw”. Motywy zostaną zachowane także dla późniejszych wzorów.",
+  "motive.ohneNamen": "Motyw",
   "motive.ohneBild": "bez obrazka",
   "motive.groesse": "{w} × {h} ściegów",
   "motive.loeschen": "Usuń",
   "motive.fehlerLaden":
-    "Nie udało się pobrać motywów. Proszę sprawdzić połączenie z internetem i wczytać stronę jeszcze raz.",
+    "Nie udało się pobrać motywów. Proszę wczytać stronę jeszcze raz.",
   "motive.fehlerMerken":
-    "Nie udało się zapamiętać motywu. Proszę sprawdzić połączenie z internetem i spróbować jeszcze raz.",
+    "Nie udało się zapamiętać motywu. Proszę spróbować jeszcze raz.",
   "motive.fehlerHolen":
-    "Nie udało się pobrać tego motywu. Proszę sprawdzić połączenie z internetem i dotknąć go jeszcze raz.",
+    "Nie udało się pobrać tego motywu. Proszę dotknąć go jeszcze raz.",
   "motive.fehlerLoeschen": "Nie udało się usunąć motywu. Proszę spróbować jeszcze raz.",
 
   "staende.titel": "Wcześniejsze wersje",
@@ -338,18 +340,18 @@ export const TEXTE = {
   "staende.erklaerung":
     "Gdy tylko zmieni Pani coś we wzorze, wersja zostanie zapisana sama. Zobaczy tu Pani wtedy wszystkie wcześniejsze wersje i w każdej chwili może do nich wrócić.",
   "staende.fehlerLaden":
-    "Nie udało się pobrać wcześniejszych wersji. Proszę sprawdzić połączenie z internetem. Praca na ekranie pozostaje nienaruszona.",
+    "Nie udało się pobrać wcześniejszych wersji. Praca na ekranie pozostaje nienaruszona.",
   "staende.fehlerHolen":
-    "Nie udało się pobrać tej wersji. Proszę sprawdzić połączenie z internetem i spróbować jeszcze raz.",
+    "Nie udało się pobrać tej wersji. Proszę spróbować jeszcze raz.",
   "staende.fehlerMerken":
-    "Nie udało się zapamiętać wersji. Proszę sprawdzić połączenie z internetem i spróbować jeszcze raz.",
+    "Nie udało się zapamiętać wersji. Proszę spróbować jeszcze raz.",
   "staende.gemerkt": "Zapamiętana",
   "staende.sieArbeitenHier": " · tu Pani pracuje",
-  "staende.eintrag": "{zeit} – {farben} kolorów",
+  "staende.eintrag": "{zeit} – {farben} {farben|kolor|kolory|kolorów}",
   "staende.standVon": "Wersja z: {zeit}",
   "staende.wiederherstellen": "Przywróć tę wersję",
   "staende.schliessen": "Zamknij",
-  "staende.vorschauText": "{farben} kolorów. {beschriftung}",
+  "staende.vorschauText": "{farben} {farben|kolor|kolory|kolorów}. {beschriftung}",
   "staende.nichtsVerloren":
     "Przywrócenie tej wersji nie spowoduje utraty nowszej pracy – zostanie ona jako osobna wersja na tym pasku.",
   "staende.dauerhaftMerken": "Zapamiętaj tę wersję na stałe",
@@ -369,6 +371,8 @@ export const TEXTE = {
   "staende.leereKanwa": "Pusta kanwa",
   "staende.farbanzahlGeaendert": "Zmieniona liczba kolorów",
   "staende.vorBildwechsel": "Zapamiętana przed zmianą zdjęcia",
+  "staende.vorWechsel": "Zapamiętana przy zmianie wzoru",
+  "staende.vorWiederherstellen": "Zapamiętana przed powrotem do innej wersji",
   "staende.motivEingesetzt": "Wstawiony motyw",
 
   "garne.titel": "Moje nici",
@@ -383,7 +387,7 @@ export const TEXTE = {
   "garne.wirdGeholt": "Pobieranie listy nici …",
 
   "garne.listeLeer":
-    "Na liście nici nie ma jeszcze nic. Proszę raz wczytać kolory przyciskiem powyżej; dopóki to nie nastąpi, program liczy kolorami ze zdjęcia zamiast nićmi producenta.",
+    "Na liście nici nie ma jeszcze nic. Proszę wczytać stronę jeszcze raz; do tego czasu program liczy kolorami ze zdjęcia zamiast nićmi producenta.",
   "garne.alleEintragen": "Dodaj wszystkie {anzahl} kolorów",
   "garne.alleEntfernen": "Usuń wszystkie",
   "garne.nurMeineZeigen": "Pokaż tylko moje ({anzahl})",
@@ -395,17 +399,17 @@ export const TEXTE = {
   "garne.antippenText":
     "Proszę dotknąć nitki, wtedy pojawi się na liście u góry. Drugie dotknięcie usuwa ją z powrotem.",
   "garne.suche": "Szukaj po numerze albo nazwie koloru",
-  "garne.suchePlatzhalter": "Na przykład: 310 albo czerwony",
+  "garne.suchePlatzhalter": "Na przykład: 1500 albo czerwony",
   "garne.sucheLeeren": "Wyczyść wyszukiwanie",
   "garne.nichtsGefunden":
-    "Do „{suche}” nie ma żadnej nitki. Proszę spróbować numeru z banderoli, na przykład 310, albo po prostu dotknąć koloru poniżej.",
+    "Do „{suche}” nie ma żadnej nitki. Proszę spróbować numeru z banderoli, na przykład 1500, albo po prostu dotknąć koloru poniżej.",
   "garne.habeIch": "Mam",
   "garne.jetztGewaehlt": "Teraz wybrana",
   "garne.ausgewaehlt": "Wybrana",
   "garne.fehlerLaden":
-    "Nie udało się pobrać listy nici. Proszę sprawdzić połączenie z internetem i wczytać stronę jeszcze raz.",
+    "Nie udało się pobrać listy nici. Proszę wczytać stronę jeszcze raz.",
   "garne.fehlerAendern":
-    "Nie udało się zapisać tej zmiany. Proszę sprawdzić połączenie z internetem i dotknąć jeszcze raz.",
+    "Nie udało się zapisać tej zmiany. Proszę dotknąć jeszcze raz.",
 
   "druck.titel": "Drukowanie wzoru",
   "druck.knopf": "Drukuj wzór",
@@ -415,13 +419,15 @@ export const TEXTE = {
   "druck.vorschauBeschriftung": "Podgląd gotowego haftu",
   "druck.fertig":
     "Wzór jest gotowy. Otworzyło się nowe okno, z którego można go wydrukować.",
+  "druck.fertigOhneFenster":
+    "Wzór jest gotowy. Proszę dotknąć przycisku poniżej, żeby go zapisać, a potem wydrukować.",
   "druck.sichern": "Zapisz wzór na urządzeniu",
   "druck.keinFenster":
-    "Jeśli żadne okno się nie otworzyło, przeglądarka je zatrzymała. Proszę wtedy dotknąć przycisku powyżej.",
+    "Jeśli żadne okno się nie otworzyło, przeglądarka je zatrzymała. Proszę wtedy dotknąć przycisku poniżej.",
   "druck.ausDrucker": "To wyjdzie z drukarki",
   "druck.seiteVorschau": "Strona z podglądem gotowego haftu",
   "druck.seiteGarnliste": "Lista nici z symbolem, numerem, nazwą koloru, liczbą ściegów i zapotrzebowaniem",
-  "druck.seitenFarbe": "Wzór w kolorze na {anzahl} kartkach, czyli razem {gesamt} kartek",
+  "druck.seitenFarbe": "Wzór w kolorze na {anzahl} {anzahl|kartce|kartkach|kartkach}, czyli razem {gesamt} {gesamt|kartka|kartki|kartek}",
   "druck.blaetterHinweis":
     "Każdy ścieg jest tylko na jednej kartce, a kartki układa się brzegiem do brzegu. Co dziesiąta linia jest grubsza, a na brzegach stoją numery rzędów.",
   "druck.brauchenSie": "To będzie Pani potrzebne",
@@ -438,13 +444,13 @@ export const TEXTE = {
   "druck.meinMuster": "Mój wzór",
 
   "pdf.fertigeGroesse": "Gotowy rozmiar {breite} cm × {hoehe} cm na kanwie Aida {zaehlung}",
-  "pdf.sticheFarben": "{breite} × {hoehe} ściegów · {farben} kolorów",
+  "pdf.sticheFarben": "{breite} × {hoehe} ściegów · {farben} {farben|kolor|kolory|kolorów}",
   "pdf.blaetterZusammen": "Tak układają się kartki",
   "pdf.blaetterHinweis":
     "Kartek: {anzahl}. Każdy ścieg jest tylko na jednej kartce. Oznaczenie stoi na dole każdej kartki.",
   "pdf.einBlatt": "Cały wzór mieści się na jednej kartce.",
   "pdf.garnliste": "Moje nici",
-  "pdf.garnlisteKopf": "{anzahl} kolorów · {name}",
+  "pdf.garnlisteKopf": "{anzahl} {anzahl|kolor|kolory|kolorów} · {name}",
   "pdf.garnlisteHinweis":
     "Zużycie nici jest szacunkowe i dotyczy dwóch nitek z jednej muliny.",
   "pdf.spalteSymbol": "Symbol",
@@ -453,8 +459,8 @@ export const TEXTE = {
   "pdf.spalteStiche": "Ściegi",
   "pdf.spalteGarnNoetig": "Potrzeba nici",
   "pdf.eigeneFarbe": "własny kolor",
-  "pdf.summe": "Razem {stiche} ściegów i około {garn} nici.",
-  "pdf.freieFelder": "{anzahl} pól zostaje pustych",
+  "pdf.summe": "Razem {stiche} {stiche|ścieg|ściegi|ściegów} i około {garn} nici.",
+  "pdf.freieFelder": "{anzahl} {anzahl|pole zostaje puste|pola zostają puste|pól zostaje pustych}",
   "pdf.masseKurz": "{breite} cm × {hoehe} cm na kanwie Aida {zaehlung}",
   "pdf.reihenSpalten": "Rzędy {vonReihe} do {bisReihe} · kolumny {vonSpalte} do {bisSpalte}",
   "pdf.blattFuss": "kartka {spalte} od lewej, {reihe} od góry",
@@ -495,7 +501,7 @@ export const TEXTE = {
   "start.ohneNamen": "Bez nazwy",
   "start.staende": "Zapisane wersje: {anzahl}",
   "start.standEiner": "Zapisana wersja: 1",
-  "start.farben": "{anzahl} kolorów",
+  "start.farben": "{anzahl} {anzahl|kolor|kolory|kolorów}",
   "start.oeffnen": "Otwórz",
   "start.vergleichen": "Wszystkie wersje",
   "start.loeschen": "Usuń",
@@ -525,13 +531,14 @@ export const TEXTE = {
   "vergleich.nehmen": "Weź tę wersję",
   "vergleich.schonHier": "Tu Pani właśnie pracuje",
   "vergleich.groesse": "{cmBreite} cm × {cmHoehe} cm · Aida {zaehlung}",
-  "vergleich.angaben": "{farben} kolorów · {breite} × {hoehe} ściegów",
-  "vergleich.nurFarben": "{farben} kolorów",
+  "vergleich.angaben": "{farben} {farben|kolor|kolory|kolorów} · {breite} × {hoehe} ściegów",
+  "vergleich.nurFarben": "{farben} {farben|kolor|kolory|kolorów}",
   "vergleich.loeschen": "Usuń tę wersję",
   "vergleich.loeschenKurz": "Usuń",
   "vergleich.loeschenTitel": "Usunąć tę wersję?",
   "vergleich.loeschenText":
     "Wersja z {zeit} zostanie usunięta – z tego urządzenia i z kopii w internecie. Pozostałe wersje zostają. Tego nie da się cofnąć.",
+  "staende.ohneBild": "bez obrazka",
   "staende.vergleichen": "Zobacz wszystkie wersje",
   "bild.schonBekannt":
     "To zdjęcie już tu było: nowa wersja dołączy do „{name}”. Wcześniejsze wersje zostają i można je porównać.",
@@ -560,7 +567,7 @@ export const TEXTE = {
   "kanwa.zurueck": "Wróć do moich wzorów",
   "kanwa.fehler": "Nie udało się utworzyć pustej kanwy. Proszę spróbować jeszcze raz.",
   "kanwa.hinweis":
-    "Na początku kanwa jest pusta – to czysty materiał. W następnym kroku proszę dodać kolor („Moje nici” → „Dodaj kolor”) albo wstawić zapisany motyw („Zapisane” → „Moje motywy”).",
+    "Na początku kanwa jest pusta – to czysty materiał. W następnym kroku proszę dodać kolor („Nici” → „Dodaj kolor”) albo wstawić zapisany motyw („Zapisane” → „Moje motywy”).",
 
   "editor.farbeDazunehmen": "Dodaj kolor",
   "editor.farbeDazuTitel": "Dodaj kolor do wzoru",
@@ -574,7 +581,7 @@ export const TEXTE = {
   "editor.farbeErsetzenTitel": "Zamiast {garn}",
   "editor.farbeErsetzenText":
     "Proszę dotknąć koloru, który ma go zastąpić. Wszystkie ściegi dostaną ten kolor, a zastępowany zniknie z listy.",
-  "editor.farbeErsetzt": "{alt} → {neu} ({anzahl} ściegów)",
+  "editor.farbeErsetzt": "{alt} → {neu} ({anzahl} {anzahl|ścieg|ściegi|ściegów})",
   "editor.keineAndereFarbe": "We wzorze nie ma innego koloru, na który dałoby się zamienić.",
   "editor.farbeStiche": "{anzahl} ściegów",
   "schrittname.farbeErsetzt": "Zamiana koloru",
@@ -616,6 +623,7 @@ export const TEXTE = {
   "verwalten.umbenannt": "Nowa nazwa: {name}",
   "verwalten.fehlerUmbenennen": "Nie udało się zmienić nazwy. Proszę spróbować jeszcze raz.",
   "verwalten.fehlerOeffnen": "Nie udało się otworzyć tego wzoru. Proszę spróbować jeszcze raz.",
+  "verwalten.fehlerLoeschen": "Nie udało się usunąć tego wzoru. Proszę spróbować jeszcze raz.",
   "verwalten.motivLoeschenTitel": "Usunąć motyw „{name}”?",
   "verwalten.motivLoeschenText":
     "Motyw zniknie z listy motywów. Wzory, w których już go wyhaftowano, zostają bez zmian.",

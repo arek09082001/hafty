@@ -10,21 +10,31 @@ import { Rasteransicht, useZoom } from "@/components/Rasteransicht";
 import { useMuster } from "@/lib/zustand/MusterProvider";
 import { cmText, sticheInCm } from "@/lib/muster/typen";
 import { freieFelder, paletteNachzaehlen } from "@/lib/muster/raster";
-import { blattanzahl, musterAlsPdf } from "@/lib/druck/pdf";
+import { blattanzahl, musterAlsPdf, seitenzahl } from "@/lib/druck/pdf";
 import { garnlaengeMeter, meterText } from "@/lib/druck/garnverbrauch";
 import { useSprache } from "@/lib/sprache/SprachProvider";
 import { useMeldungen } from "@/components/Meldungen";
 import type { Textschluessel } from "@/lib/sprache/texte";
 
+/**
+ * „rosen.jpg" wird zu „rosen". Nur Endungen von Bildern fallen weg: ein selbst
+ * vergebener Name wie „Róże 2.0" bleibt, wie er ist.
+ */
+function ohneDateiendung(name: string): string {
+  return name.replace(/\.(jpe?g|jfif|png|webp|gif|bmp|heic|heif|avif|tiff?|svg)$/i, "").trim();
+}
+
 export function MusterDrucken() {
-  const { muster, raster, einstellungen, bild } = useMuster();
+  const { bereit, muster, raster, einstellungen, musterName } = useMuster();
   const [laeuft, setLaeuft] = useState(false);
-  const [fortschritt, setFortschritt] = useState<{ text: Textschluessel; anteil: number } | null>(
-    null,
-  );
+  const [fortschritt, setFortschritt] = useState<{
+    text: Textschluessel;
+    anteil: number;
+    werte?: Record<string, string>;
+  } | null>(null);
   const { t, zahl, landeskennung } = useSprache();
   const { melden } = useMeldungen();
-  const [datei, setDatei] = useState<{ url: string; name: string } | null>(null);
+  const [datei, setDatei] = useState<{ url: string; name: string; offen: boolean } | null>(null);
   const zoom = useZoom(4);
   const flaeche = useRef<HTMLDivElement>(null);
   const eingepasst = useRef(false);
@@ -41,13 +51,18 @@ export function MusterDrucken() {
     );
   }, [muster, einpassen]);
 
-  // Die erzeugte Datei wieder freigeben, wenn die Seite verlassen wird.
-  useEffect(() => {
-    const aktuell = datei;
-    return () => {
-      if (aktuell) URL.revokeObjectURL(aktuell.url);
-    };
-  }, [datei]);
+  // Die Adresse der Datei wird beim Verlassen der Seite **nicht** freigegeben:
+  // im anderen Fenster steht das PDF womöglich noch offen, und dort liefe
+  // „Speichern" oder „Drucken" dann ins Leere. Der Browser räumt sie auf,
+  // sobald die App geschlossen wird.
+
+  if (!bereit) {
+    return (
+      <Seite titel={t("druck.titel")}>
+        <p className="text-[1.05rem] text-gedaempft">{t("allgemein.wirdGeholt")}</p>
+      </Seite>
+    );
+  }
 
   if (!muster || !raster) {
     return (
@@ -88,8 +103,9 @@ export function MusterDrucken() {
     setFortschritt({ text: "arbeit.vorbereiten", anteil: 0.02 });
 
     try {
+      const titel = ohneDateiendung(musterName ?? "") || t("druck.meinMuster");
       const blob = await musterAlsPdf({
-        name: bild?.name?.replace(/\.[a-z0-9]+$/i, "") || t("druck.meinMuster"),
+        name: titel,
         breite: muster.breite,
         hoehe: muster.hoehe,
         raster,
@@ -98,19 +114,22 @@ export function MusterDrucken() {
         t,
         zahl,
         landeskennung,
-        melden: (text, anteil) => setFortschritt({ text, anteil }),
+        melden: (text, anteil, werte) => setFortschritt({ text, anteil, werte }),
       });
 
       const url = URL.createObjectURL(blob);
-      const name = `${(bild?.name?.replace(/\.[a-z0-9]+$/i, "") || t("druck.meinMuster")).replace(
-        /[^\wäöüÄÖÜßąćęłńóśźżĄĆĘŁŃÓŚŹŻ -]/g,
-        "",
-      )}.pdf`;
-      setDatei({ url, name });
+      const dateiname = titel.replace(/[^\wäöüÄÖÜßąćęłńóśźżĄĆĘŁŃÓŚŹŻ. -]/g, "").trim();
 
       // Das Fenster zum Drucken öffnet sich von selbst – so muss die
-      // Nutzerin die Datei nicht erst suchen.
-      window.open(url, "_blank", "noopener");
+      // Nutzerin die Datei nicht erst suchen. Manche Browser halten es auf;
+      // dann steht hier nicht, es sei aufgegangen. (Ohne „noopener", denn
+      // damit käme immer `null` zurück. Geöffnet wird nur die eigene Datei.)
+      const fenster = window.open(url, "_blank");
+      setDatei({
+        url,
+        name: `${dateiname || t("druck.meinMuster")}.pdf`,
+        offen: fenster !== null,
+      });
     } catch {
       melden(t("druck.fehler"), "fehler");
     } finally {
@@ -175,7 +194,7 @@ export function MusterDrucken() {
             // verschieden lang – zwei Zeilen sind fest vorgesehen.
             <Abschnitt
               titel={
-                <span className="flex min-h-[2.8rem] items-center">{t(fortschritt.text)}</span>
+                <span className="flex min-h-[2.8rem] items-center">{t(fortschritt.text, fortschritt.werte)}</span>
               }
             >
               <div className="h-4 w-full overflow-hidden rounded-full bg-hinweis">
@@ -188,8 +207,10 @@ export function MusterDrucken() {
           ) : null}
 
           {datei ? (
-            <Abschnitt hinweis={t("druck.keinFenster")}>
-              <Hinweis art="erfolg">{t("druck.fertig")}</Hinweis>
+            <Abschnitt hinweis={datei.offen ? t("druck.keinFenster") : undefined}>
+              <Hinweis art="erfolg">
+                {datei.offen ? t("druck.fertig") : t("druck.fertigOhneFenster")}
+              </Hinweis>
               <a
                 href={datei.url}
                 download={datei.name}
@@ -207,7 +228,7 @@ export function MusterDrucken() {
               <li>
                 {t("druck.seitenFarbe", {
                   anzahl: zahl(blaetter),
-                  gesamt: zahl(blaetter + 2),
+                  gesamt: zahl(seitenzahl(muster.breite, muster.hoehe, paletteGebraucht.length)),
                 })}
               </li>
             </ul>

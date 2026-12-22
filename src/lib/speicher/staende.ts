@@ -24,6 +24,7 @@ import { hexNachRgb } from "@/lib/farbe/lab";
 import { masseLesen, rasterPacken, rasterEntpacken } from "./rle";
 import { browserdatenbank, entpacken, packen, LADEN_STAENDE } from "./browserspeicher";
 import { vormerken } from "./abgleichliste";
+import { paletteNachzaehlen } from "@/lib/muster/raster";
 import type { Einstellungen, PalettenEintrag } from "@/lib/muster/typen";
 import type { Platzierung } from "@/lib/muster/platzierung";
 import { LANDESKENNUNG } from "@/lib/sprache/SprachProvider";
@@ -109,7 +110,10 @@ async function vorschauBauen(
   if (!kleinStift) return null;
 
   const bild = kleinStift.createImageData(breite, hoehe);
-  const farben = palette.map((p) => hexNachRgb(p.hex));
+  // Über die Nummer und nicht über die Stelle in der Liste: seit sich Farben
+  // dazunehmen und zusammenlegen lassen, ist beides nicht mehr dasselbe.
+  const farben: Array<[number, number, number] | undefined> = [];
+  for (const p of palette) farben[p.index] = hexNachRgb(p.hex);
   for (let i = 0; i < raster.length; i++) {
     const farbe = farben[raster[i]] ?? [255, 255, 255];
     bild.data[i * 4] = farbe[0];
@@ -160,7 +164,9 @@ export async function standSichern(argumente: {
       beschriftung: argumente.beschriftung,
       gemerkt: argumente.gemerkt,
       angelegtAm: new Date().toISOString(),
-      palette: argumente.palette,
+      // Frisch gezählt, damit die Übersicht sagen kann, wie viele Farben
+      // wirklich gestickt werden.
+      palette: paletteNachzaehlen(argumente.palette, argumente.raster),
       raster: await packen(
         rasterPacken({
           breite: argumente.breite,
@@ -236,7 +242,9 @@ function alsStand(s: Standsatz): Stand {
     beschriftung: s.beschriftung,
     gemerkt: s.gemerkt,
     angelegtAm: s.angelegtAm,
-    farben: s.palette.length,
+    // Farben ohne einen einzigen Stich zählen nicht mit – im Editor stehen
+    // sie auch nicht in der Liste.
+    farben: s.palette.filter((e) => e.stiche > 0).length || s.palette.length,
     breite: s.breite ?? null,
     hoehe: s.hoehe ?? null,
     vorschauUrl: s.vorschau ? URL.createObjectURL(s.vorschau) : null,

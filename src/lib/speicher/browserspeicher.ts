@@ -61,6 +61,14 @@ export type Arbeitsstand = {
    * und ließe sich nicht mehr anfassen.
    */
   platzierungen?: Platzierung[];
+  /**
+   * Steckt hier Arbeit drin, die noch in keinem gespeicherten Stand steht?
+   *
+   * Dann darf dieser Satz nicht einfach überschrieben werden, wenn ein anderes
+   * Muster geöffnet wird (siehe `arbeitsstandBewahren` in projekte.ts). Ältere
+   * Sätze kennen die Angabe nicht – sie gelten vorsichtshalber als ungesichert.
+   */
+  ungesichert?: boolean;
   gespeichertAm: number;
 };
 
@@ -106,7 +114,8 @@ export function browserdatenbank(): Promise<IDBPDatabase> {
   return datenbank();
 }
 
-export async function arbeitsstandSichern(stand: Arbeitsstand): Promise<void> {
+/** Sagt, ob es geklappt hat – beim Öffnen eines Projekts kommt es darauf an. */
+export async function arbeitsstandSichern(stand: Arbeitsstand): Promise<boolean> {
   try {
     const db = await datenbank();
     const abgelegt: Abgelegt = {
@@ -123,6 +132,7 @@ export async function arbeitsstandSichern(stand: Arbeitsstand): Promise<void> {
       bildAusschnitt: stand.bildAusschnitt,
       bildKennung: stand.bildKennung,
       platzierungen: stand.platzierungen ?? [],
+      ungesichert: stand.ungesichert,
       gespeichertAm: Date.now(),
       raster: rasterPacken({
         breite: stand.breite,
@@ -131,10 +141,18 @@ export async function arbeitsstandSichern(stand: Arbeitsstand): Promise<void> {
         bearbeitung: stand.bearbeitung,
       }),
     };
-    await db.put(LADEN, abgelegt, SCHLUESSEL);
+    // Sofort abgeschlossen und nicht erst, wenn der Browser dazu kommt: beim
+    // Schließen der Seite bricht er offene Vorgänge ab, und der letzte Strich
+    // wäre weg.
+    const vorgang = db.transaction(LADEN, "readwrite");
+    void vorgang.store.put(abgelegt, SCHLUESSEL).catch(() => {});
+    vorgang.commit();
+    await vorgang.done;
+    return true;
   } catch {
     // Ist der Speicher voll oder gesperrt (privates Fenster), darf das die
     // Arbeit nicht unterbrechen. Die Nutzerin merkt davon nichts.
+    return false;
   }
 }
 
@@ -161,6 +179,7 @@ export async function arbeitsstandLaden(): Promise<Arbeitsstand | null> {
       bildAusschnitt: abgelegt.bildAusschnitt ?? null,
       bildKennung: abgelegt.bildKennung ?? crypto.randomUUID(),
       platzierungen: abgelegt.platzierungen ?? [],
+      ungesichert: abgelegt.ungesichert,
       gespeichertAm: abgelegt.gespeichertAm,
     };
   } catch {

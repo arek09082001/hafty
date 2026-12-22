@@ -40,7 +40,31 @@ export function useSprache(): SprachKontext {
 
 function einsetzen(vorlage: string, werte?: Record<string, string>): string {
   if (!werte) return vorlage;
-  return vorlage.replace(/\{(\w+)\}/g, (ganz, name: string) => werte[name] ?? ganz);
+  return vorlage.replace(
+    /\{(\w+)(?:\|([^{}|]+)\|([^{}|]+)\|([^{}|]+))?\}/g,
+    (ganz, name: string, eins?: string, wenige?: string, viele?: string) => {
+      const wert = werte[name];
+      if (wert === undefined) return ganz;
+      if (eins === undefined || wenige === undefined || viele === undefined) return wert;
+      return mehrzahl(wert, eins, wenige, viele);
+    },
+  );
+}
+
+/**
+ * Die polnische Mehrzahl: 1 kolor, 2 kolory, 5 kolorów, 22 kolory, 112 kolorów.
+ *
+ * Im Text steht das als `{anzahl|kolor|kolory|kolorów}` – eingesetzt wird nur
+ * das passende Wort, die Zahl selbst steht davor als `{anzahl}`.
+ */
+function mehrzahl(wert: string, eins: string, wenige: string, viele: string): string {
+  // Tausender sind mit Leerzeichen getrennt; für die Endung zählen die Ziffern.
+  const n = Number(wert.replace(/\D/g, ""));
+  if (n === 1) return eins;
+  const letzte = n % 10;
+  const letzteZwei = n % 100;
+  if (letzte >= 2 && letzte <= 4 && !(letzteZwei >= 12 && letzteZwei <= 14)) return wenige;
+  return viele;
 }
 
 export function SprachProvider({ children }: { children: ReactNode }) {

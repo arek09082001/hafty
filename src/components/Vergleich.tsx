@@ -14,6 +14,7 @@ import {
   type Stand,
 } from "@/lib/speicher/staende";
 import { zusammenfuehren } from "@/lib/muster/raster";
+import { useMeldungen } from "./Meldungen";
 import { useSprache } from "@/lib/sprache/SprachProvider";
 import { cmText, sticheInCm, type PalettenEintrag } from "@/lib/muster/typen";
 
@@ -76,6 +77,7 @@ export function Vergleich({
   onGeloescht?: (standId: string) => void;
 }) {
   const { t, zahl, landeskennung } = useSprache();
+  const { melden } = useMeldungen();
 
   /**
    * Der Schlüssel sagt, zu welchem Muster die geladene Liste gehört. Solange
@@ -152,10 +154,12 @@ export function Vergleich({
     const stand = grosserStand;
     angefasst.current.add(stand.id);
     let abgebrochen = false;
+    let fertig = false;
 
     standHolen(stand)
       .then((inhalt) => {
         if (abgebrochen) return;
+        fertig = true;
         if (!inhalt) {
           angefasst.current.delete(stand.id);
           return;
@@ -174,8 +178,13 @@ export function Vergleich({
         angefasst.current.delete(stand.id);
       });
 
+    // Wer weiterblättert, bevor das Raster da ist, bekommt es beim
+    // Zurückblättern neu geholt – sonst stünde dort für immer „wird geholt".
+    const angefangen = angefasst.current;
     return () => {
+      if (abgebrochen || fertig) return;
       abgebrochen = true;
+      angefangen.delete(stand.id);
     };
   }, [offen, grosserStand]);
 
@@ -184,7 +193,10 @@ export function Vergleich({
     setZumLoeschen(null);
     if (!stand || !musterId) return;
     const geklappt = await standLoeschen(stand.id);
-    if (!geklappt) return;
+    if (!geklappt) {
+      melden(t("staende.fehlerLoeschen"), "fehler");
+      return;
+    }
     onGeloescht?.(stand.id);
 
     // Die Liste neu holen und zurück in die Übersicht: die große Ansicht
