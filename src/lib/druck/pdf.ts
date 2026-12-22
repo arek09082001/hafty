@@ -12,10 +12,10 @@
  *      geschätztem Garnverbrauch in Metern
  *   3. Das Muster in Farbe mit Symbolen, Blatt für Blatt
  *
- * Die Blätter überlappen sich um zwei Reihen, damit beim Zusammenlegen
- * nichts verlorengeht. Jede zehnte Rasterlinie ist dicker, und an allen
- * vier Rändern stehen die Reihen- und Spaltennummern – so lässt sich auf
- * dem Papier genauso zählen wie auf dem Stoff.
+ * Jeder Stich steht auf genau einem Blatt, die Blätter stoßen Kante an
+ * Kante. Jede zehnte Rasterlinie ist dicker, und oben und links stehen die
+ * Reihen- und Spaltennummern – so lässt sich auf dem Papier genauso zählen
+ * wie auf dem Stoff.
  *
  * Zur Schrift: die eingebauten Schriften eines PDF können nur WinAnsi und
  * damit kein einziges polnisches Sonderzeichen – „Wzór" allein bringt sie
@@ -41,8 +41,6 @@ const RAND = 34;
 const KOPF_HOEHE = 54;
 /** Platz für die Zahlenleisten links und oben. */
 const LEISTE = 20;
-/** Überlappung zwischen zwei Blättern, in Stichen. */
-const UEBERLAPPUNG = 2;
 /** Kleinste und größte Kästchengröße in Punkten (1 pt = 0,353 mm). */
 const MIN_KAESTCHEN = 11;
 const MAX_KAESTCHEN = 22;
@@ -75,55 +73,52 @@ export type Druckauftrag = {
 
 type Blattplan = {
   kaestchen: number;
-  spaltenJeBlatt: number;
-  reihenJeBlatt: number;
   blaetterWaagerecht: number;
   blaetterSenkrecht: number;
   blaetter: Array<{ x0: number; y0: number; x1: number; y1: number; spalte: number; reihe: number }>;
 };
 
 /**
- * Aufteilung auf Blätter. Passt das ganze Muster auf ein Blatt, werden die
- * Kästchen so groß wie möglich gemacht – für müde Augen zählt jeder
- * Millimeter.
+ * Aufteilung auf Blätter, ohne dass ein Stich zweimal vorkommt.
+ *
+ * Es werden so wenige Blätter wie möglich, und das Muster verteilt sich
+ * gleichmäßig darauf – sonst bliebe für das letzte Blatt oft nur ein
+ * schmaler Streifen. Danach werden die Kästchen so groß gemacht, wie das
+ * Blatt es zulässt: für müde Augen zählt jeder Millimeter.
  */
 function blattplan(breite: number, hoehe: number): Blattplan {
   const nutzbarBreite = SEITE_BREITE - 2 * RAND - LEISTE;
   const nutzbarHoehe = SEITE_HOEHE - 2 * RAND - KOPF_HOEHE - LEISTE;
 
-  const passtGanz = Math.min(nutzbarBreite / breite, nutzbarHoehe / hoehe);
-  const kaestchen =
-    passtGanz >= MIN_KAESTCHEN
-      ? Math.min(MAX_KAESTCHEN, passtGanz)
-      : MIN_KAESTCHEN;
+  const blaetterWaagerecht = Math.ceil(breite / Math.floor(nutzbarBreite / MIN_KAESTCHEN));
+  const blaetterSenkrecht = Math.ceil(hoehe / Math.floor(nutzbarHoehe / MIN_KAESTCHEN));
 
-  const spaltenJeBlatt = Math.max(1, Math.floor(nutzbarBreite / kaestchen));
-  const reihenJeBlatt = Math.max(1, Math.floor(nutzbarHoehe / kaestchen));
+  const kaestchen = Math.min(
+    MAX_KAESTCHEN,
+    nutzbarBreite / Math.ceil(breite / blaetterWaagerecht),
+    nutzbarHoehe / Math.ceil(hoehe / blaetterSenkrecht),
+  );
 
-  // Wegen der Überlappung rückt jedes Blatt nur um (Anzahl - Überlappung) weiter.
-  const schrittX = Math.max(1, spaltenJeBlatt - UEBERLAPPUNG);
-  const schrittY = Math.max(1, reihenJeBlatt - UEBERLAPPUNG);
-
-  const blaetterWaagerecht = breite <= spaltenJeBlatt ? 1 : Math.ceil((breite - UEBERLAPPUNG) / schrittX);
-  const blaetterSenkrecht = hoehe <= reihenJeBlatt ? 1 : Math.ceil((hoehe - UEBERLAPPUNG) / schrittY);
+  // Das Ende eines Blattes ist der Anfang des nächsten – dieselbe Rechnung,
+  // deshalb kann weder etwas doppelt vorkommen noch etwas fehlen.
+  const grenzeX = (spalte: number) => Math.floor((spalte * breite) / blaetterWaagerecht);
+  const grenzeY = (reihe: number) => Math.floor((reihe * hoehe) / blaetterSenkrecht);
 
   const blaetter: Blattplan["blaetter"] = [];
   for (let reihe = 0; reihe < blaetterSenkrecht; reihe++) {
     for (let spalte = 0; spalte < blaetterWaagerecht; spalte++) {
-      const x0 = Math.min(spalte * schrittX, Math.max(0, breite - spaltenJeBlatt));
-      const y0 = Math.min(reihe * schrittY, Math.max(0, hoehe - reihenJeBlatt));
       blaetter.push({
-        x0,
-        y0,
-        x1: Math.min(breite, x0 + spaltenJeBlatt),
-        y1: Math.min(hoehe, y0 + reihenJeBlatt),
+        x0: grenzeX(spalte),
+        y0: grenzeY(reihe),
+        x1: grenzeX(spalte + 1),
+        y1: grenzeY(reihe + 1),
         spalte,
         reihe,
       });
     }
   }
 
-  return { kaestchen, spaltenJeBlatt, reihenJeBlatt, blaetterWaagerecht, blaetterSenkrecht, blaetter };
+  return { kaestchen, blaetterWaagerecht, blaetterSenkrecht, blaetter };
 }
 
 /**
@@ -258,7 +253,9 @@ function rasterBlattZeichnen(
 
   // --- Zahlenleisten ------------------------------------------------------
   const zahlGroesse = Math.min(8, kaestchen * 0.55);
-  for (let x = 0; x <= spalten; x += 10) {
+  // Jede Linie prüfen und nicht in Zehnerschritten springen: ein Blatt fängt
+  // selten genau auf einer Zehnerlinie an.
+  for (let x = 0; x <= spalten; x++) {
     const absolut = blatt.x0 + x;
     if (absolut % 10 !== 0 || absolut === 0) continue;
     const text = String(absolut);
@@ -270,7 +267,7 @@ function rasterBlattZeichnen(
       color: SCHWARZ,
     });
   }
-  for (let y = 0; y <= reihen; y += 10) {
+  for (let y = 0; y <= reihen; y++) {
     const absolut = blatt.y0 + y;
     if (absolut % 10 !== 0 || absolut === 0) continue;
     const text = String(absolut);
@@ -289,7 +286,7 @@ function rasterBlattZeichnen(
     reihe: String(blatt.reihe + 1),
   });
   seite.drawText(nummer, {
-    x: RAND,
+    x: links,
     y: RAND - 12,
     size: 9,
     font: fett,
@@ -566,7 +563,6 @@ async function vorschauSeite(
     seite.drawText(
       auftrag.t("pdf.blaetterHinweis", {
         anzahl: String(plan.blaetter.length),
-        ueberlappung: String(UEBERLAPPUNG),
       }),
       { x: RAND, y: RAND + 6, size: 9, font: normal, color: GRAU },
     );
