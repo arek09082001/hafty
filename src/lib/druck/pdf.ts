@@ -83,8 +83,12 @@ type Blattplan = {
  *
  * Es werden so wenige Blätter wie möglich, und das Muster verteilt sich
  * gleichmäßig darauf – sonst bliebe für das letzte Blatt oft nur ein
- * schmaler Streifen. Danach werden die Kästchen so groß gemacht, wie das
- * Blatt es zulässt: für müde Augen zählt jeder Millimeter.
+ * schmaler Streifen.
+ *
+ * Passt das ganze Muster auf ein Blatt, werden die Kästchen so groß wie
+ * möglich gemacht. Über mehrere Blätter sind sie dagegen immer gleich groß,
+ * egal wie viele Stiche auf ein Blatt fallen: wer von einem Muster zum
+ * nächsten wechselt, soll sich nicht umgewöhnen müssen.
  */
 function blattplan(breite: number, hoehe: number): Blattplan {
   const nutzbarBreite = SEITE_BREITE - 2 * RAND - LEISTE;
@@ -93,11 +97,10 @@ function blattplan(breite: number, hoehe: number): Blattplan {
   const blaetterWaagerecht = Math.ceil(breite / Math.floor(nutzbarBreite / MIN_KAESTCHEN));
   const blaetterSenkrecht = Math.ceil(hoehe / Math.floor(nutzbarHoehe / MIN_KAESTCHEN));
 
-  const kaestchen = Math.min(
-    MAX_KAESTCHEN,
-    nutzbarBreite / Math.ceil(breite / blaetterWaagerecht),
-    nutzbarHoehe / Math.ceil(hoehe / blaetterSenkrecht),
-  );
+  const einBlatt = blaetterWaagerecht === 1 && blaetterSenkrecht === 1;
+  const kaestchen = einBlatt
+    ? Math.min(MAX_KAESTCHEN, nutzbarBreite / breite, nutzbarHoehe / hoehe)
+    : MIN_KAESTCHEN;
 
   // Das Ende eines Blattes ist der Anfang des nächsten – dieselbe Rechnung,
   // deshalb kann weder etwas doppelt vorkommen noch etwas fehlen.
