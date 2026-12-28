@@ -737,6 +737,11 @@ Reihen- und Spaltennummern. Die
 Zehnerlinien werden ab dem Ursprung des Musters gezählt, nicht ab dem
 Blattrand – sonst passten sie beim Zusammenlegen nicht zusammen.
 
+Wie groß die Quadrate werden, lässt sich auf der Druckseite in drei Stufen
+wählen: 3,9 mm (voreingestellt), 4,9 mm oder 6,0 mm. Passt das Muster auf ein
+Blatt, werden sie so groß wie möglich. Die Wahl merkt sich das Gerät
+(`src/lib/druck/quadratgroesse.ts`).
+
 Der Garnverbrauch ist geschätzt: ein volles Kreuz zieht den Faden zweimal
 über die Diagonale und zweimal auf der Rückseite entlang, das sind rund
 `4,83 · Kästchenseite`, plus 15 % für Anfänge, Enden und Übergänge. Auf
