@@ -424,6 +424,15 @@ export const TEXTE = {
   "druck.sichern": "Zapisz wzór na urządzeniu",
   "druck.keinFenster":
     "Jeśli żadne okno się nie otworzyło, przeglądarka je zatrzymała. Proszę wtedy dotknąć przycisku poniżej.",
+  "druck.quadratTitel": "Wielkość kwadracików",
+  "druck.quadratHinweis":
+    "Większe kwadraciki łatwiej odczytać, ale potrzeba na nie więcej kartek ze wzorem.",
+  "druck.quadratEinBlatt":
+    "Cały wzór mieści się na jednej kartce, więc kwadraciki są tak duże, jak to możliwe.",
+  "druck.quadratNormal": "Zwykłe",
+  "druck.quadratGross": "Duże",
+  "druck.quadratSehrGross": "Bardzo duże",
+  "druck.quadratKartki": "{anzahl} {anzahl|kartka|kartki|kartek}",
   "druck.ausDrucker": "To wyjdzie z drukarki",
   "druck.seiteVorschau": "Strona z podglądem gotowego haftu",
   "druck.seiteGarnliste": "Lista nici z symbolem, numerem, nazwą koloru, liczbą ściegów i zapotrzebowaniem",
