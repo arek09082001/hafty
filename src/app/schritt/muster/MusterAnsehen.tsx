@@ -1682,7 +1682,7 @@ export function MusterAnsehen() {
             <div className="pointer-events-auto hidden items-center gap-2 lg:flex">
               {zurueckKnoepfe}
             </div>
-            <div className="pointer-events-auto flex flex-wrap gap-1 rounded-xl border border-linie bg-white/95 p-1 shadow-[0_2px_10px_rgba(0,0,0,0.12)]">
+            <div className="pointer-events-auto flex flex-wrap gap-1 rounded-lg border border-linie bg-white/95 p-1 shadow-[0_2px_10px_rgba(0,0,0,0.12)]">
               <Sichtknopf onClick={ansicht.kleiner} disabled={!ansicht.kannKleiner}>
                 {t("editor.kleiner")}
               </Sichtknopf>
@@ -2314,7 +2314,7 @@ function Bogenpfeil() {
 /**
  * Ein Knopf der schwebenden Ansichtsleiste.
  *
- * Flacher als die Knöpfe der Bedienspalte (44 statt 56 Punkte), weil er auf
+ * Flacher als die Knöpfe der Bedienspalte (36 statt 56 Punkte), weil er auf
  * dem Muster liegt und davon so wenig wie möglich zudecken soll. Beschriftet
  * ist er trotzdem mit ganzen Wörtern – ein Lupensymbol allein wäre geraten.
  */
@@ -2335,7 +2335,7 @@ function Sichtknopf({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={gedrueckt}
-      className={`min-h-[44px] rounded-lg border px-3 text-[0.9rem] font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`min-h-[36px] rounded-md border px-2 text-[0.75rem] leading-tight font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
         gedrueckt
           ? "border-hauptaktion bg-gewaehlt text-hauptaktion hover:bg-gewaehlt-tief"
           : "border-linie bg-white hover:bg-hinweis"
