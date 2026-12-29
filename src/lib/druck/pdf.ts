@@ -29,7 +29,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { hexNachRgb, istDunkel } from "@/lib/farbe/lab";
 import { garnname } from "@/lib/farbe/farbwort";
 import { cmText, sticheInCm, type PalettenEintrag } from "@/lib/muster/typen";
-import { freieFelder } from "@/lib/muster/raster";
+import { freieFelder, paletteNachzaehlen } from "@/lib/muster/raster";
 import { garnlaengeMeter, meterText } from "./garnverbrauch";
 import type { Textschluessel } from "@/lib/sprache/texte";
 
@@ -54,6 +54,11 @@ const HELLGRAU = rgb(0.82, 0.82, 0.82);
 /** Übersetzen und Zahlen schreiben – der Ausdruck folgt der Sprache der App. */
 export type Uebersetzer = (schluessel: Textschluessel, werte?: Record<string, string>) => string;
 
+/** Ein Bereich des Musters in Stichen; `x1` und `y1` gehören nicht mehr dazu. */
+export type Rechteck = { x0: number; y0: number; x1: number; y1: number };
+
+export type Blatt = Rechteck & { spalte: number; reihe: number };
+
 export type Druckauftrag = {
   name: string;
   breite: number;
@@ -68,6 +73,13 @@ export type Druckauftrag = {
   stoffzaehlung: number;
   /** Wie viele Quadrate nebeneinander auf ein Blatt kommen. */
   quadrate: number;
+  /**
+   * Nur dieser Bereich, auf einer einzigen Seite. Ohne Angabe kommt das ganze
+   * Muster mit Vorschau und Garnliste.
+   */
+  bereich?: Rechteck;
+  /** Zum Bereich auch die Liste der Garne, die darin vorkommen. */
+  mitGarnliste?: boolean;
   t: Uebersetzer;
   zahl: (n: number) => string;
   landeskennung: string;
@@ -79,7 +91,7 @@ type Blattplan = {
   kaestchen: number;
   blaetterWaagerecht: number;
   blaetterSenkrecht: number;
-  blaetter: Array<{ x0: number; y0: number; x1: number; y1: number; spalte: number; reihe: number }>;
+  blaetter: Blatt[];
 };
 
 /**
@@ -120,6 +132,28 @@ function blattplan(breite: number, hoehe: number, quadrate: number): Blattplan {
   }
 
   return { kaestchen, blaetterWaagerecht, blaetterSenkrecht, blaetter };
+}
+
+/**
+ * Ein Bereich auf genau einer Seite.
+ *
+ * Ist er eines der Blätter des ganzen Ausdrucks, bleibt alles wie dort – die
+ * Quadratgröße und die Blattnummer –, damit sich ein einzelnes Blatt gegen
+ * das alte austauschen lässt. Jeder andere Bereich füllt die Seite.
+ */
+function bereichsplan(plan: Blattplan, r: Rechteck): { kaestchen: number; blatt: Blatt | null } {
+  const blatt = plan.blaetter.find(
+    (b) => b.x0 === r.x0 && b.y0 === r.y0 && b.x1 === r.x1 && b.y1 === r.y1,
+  );
+  if (blatt) return { kaestchen: plan.kaestchen, blatt };
+  return {
+    kaestchen: Math.min(
+      MAX_KAESTCHEN,
+      NUTZBAR_BREITE / (r.x1 - r.x0),
+      NUTZBAR_HOEHE / (r.y1 - r.y0),
+    ),
+    blatt: null,
+  };
 }
 
 /**
@@ -178,10 +212,10 @@ function rasterBlattZeichnen(
   fett: PDFFont,
   normal: PDFFont,
   auftrag: Druckauftrag,
-  plan: Blattplan,
-  blatt: Blattplan["blaetter"][number],
+  kaestchen: number,
+  blatt: Rechteck,
+  fuss: string,
 ) {
-  const { kaestchen } = plan;
   const spalten = blatt.x1 - blatt.x0;
   const reihen = blatt.y1 - blatt.y0;
   const nachIndex = paletteNachIndex(auftrag.palette);
@@ -284,11 +318,7 @@ function rasterBlattZeichnen(
   }
 
   // --- Fußzeile mit der Blattnummer ---------------------------------------
-  const nummer = auftrag.t("pdf.blattFuss", {
-    spalte: String(blatt.spalte + 1),
-    reihe: String(blatt.reihe + 1),
-  });
-  seite.drawText(nummer, {
+  seite.drawText(fuss, {
     x: links,
     y: RAND - 12,
     size: 9,
@@ -643,16 +673,13 @@ export async function musterAlsPdf(auftrag: Druckauftrag): Promise<Blob> {
   const breiteCm = sticheInCm(auftrag.breite, auftrag.stoffzaehlung);
   const hoeheCm = sticheInCm(auftrag.hoehe, auftrag.stoffzaehlung);
 
-  melden("arbeit.vorschauZeichnen", 0.15);
-  await vorschauSeite(pdf, fett, normal, auftrag, plan);
+  const fussVon = (blatt: Blatt) =>
+    auftrag.t("pdf.blattFuss", {
+      spalte: String(blatt.spalte + 1),
+      reihe: String(blatt.reihe + 1),
+    });
 
-  melden("arbeit.garnlisteSchreiben", 0.25);
-  legendeZeichnen(pdf, fett, normal, auftrag);
-
-  const gesamt = plan.blaetter.length;
-  let fertig = 0;
-
-  for (const blatt of plan.blaetter) {
+  const rasterSeite = (bereich: Rechteck, kaestchen: number, fuss: string) => {
     const seite = pdf.addPage([SEITE_BREITE, SEITE_HOEHE]);
     kopfzeileZeichnen(
       seite,
@@ -665,13 +692,40 @@ export async function musterAlsPdf(auftrag: Druckauftrag): Promise<Blob> {
         zaehlung: String(auftrag.stoffzaehlung),
       }),
       auftrag.t("pdf.reihenSpalten", {
-        vonReihe: String(blatt.y0 + 1),
-        bisReihe: String(blatt.y1),
-        vonSpalte: String(blatt.x0 + 1),
-        bisSpalte: String(blatt.x1),
+        vonReihe: String(bereich.y0 + 1),
+        bisReihe: String(bereich.y1),
+        vonSpalte: String(bereich.x0 + 1),
+        bisSpalte: String(bereich.x1),
       }),
     );
-    rasterBlattZeichnen(seite, fett, normal, auftrag, plan, blatt);
+    rasterBlattZeichnen(seite, fett, normal, auftrag, kaestchen, bereich, fuss);
+  };
+
+  if (auftrag.bereich) {
+    const { bereich } = auftrag;
+    const { kaestchen, blatt } = bereichsplan(plan, bereich);
+    melden("arbeit.blattZeichnen", 0.3, { nummer: "1", gesamt: "1" });
+    rasterSeite(bereich, kaestchen, blatt ? fussVon(blatt) : auftrag.t("pdf.fragmentFuss"));
+    if (auftrag.mitGarnliste) {
+      melden("arbeit.garnlisteSchreiben", 0.8);
+      const palette = bereichPalette(auftrag.palette, auftrag.raster, auftrag.breite, bereich);
+      legendeZeichnen(pdf, fett, normal, { ...auftrag, palette });
+    }
+    melden("arbeit.dateiBauen", 0.95);
+    return new Blob([(await pdf.save()) as BlobPart], { type: "application/pdf" });
+  }
+
+  melden("arbeit.vorschauZeichnen", 0.15);
+  await vorschauSeite(pdf, fett, normal, auftrag, plan);
+
+  melden("arbeit.garnlisteSchreiben", 0.25);
+  legendeZeichnen(pdf, fett, normal, auftrag);
+
+  const gesamt = plan.blaetter.length;
+  let fertig = 0;
+
+  for (const blatt of plan.blaetter) {
+    rasterSeite(blatt, plan.kaestchen, fussVon(blatt));
 
     fertig++;
     melden(
@@ -701,6 +755,36 @@ async function schriftHolen(pfad: string): Promise<ArrayBuffer> {
 /** Wie viele Blätter der Ausdruck bekommt – für die Anzeige vor dem Drucken. */
 export function blattanzahl(breite: number, hoehe: number, quadrate: number): number {
   return blattplan(breite, hoehe, quadrate).blaetter.length;
+}
+
+/** Die Blätter des ganzen Ausdrucks – aus ihnen lässt sich eines wählen. */
+export function blaetterVon(breite: number, hoehe: number, quadrate: number): Blatt[] {
+  return blattplan(breite, hoehe, quadrate).blaetter;
+}
+
+/** Wie groß ein Quadrat wird, wenn nur dieser Bereich gedruckt wird. */
+export function bereichMillimeter(
+  breite: number,
+  hoehe: number,
+  quadrate: number,
+  bereich: Rechteck,
+): number {
+  return bereichsplan(blattplan(breite, hoehe, quadrate), bereich).kaestchen * (25.4 / 72);
+}
+
+/** Die Garne, die in einem Bereich vorkommen, mit den Stichen darin. */
+export function bereichPalette(
+  palette: PalettenEintrag[],
+  raster: Uint16Array,
+  breite: number,
+  r: Rechteck,
+): PalettenEintrag[] {
+  const w = r.x1 - r.x0;
+  const teil = new Uint16Array(w * (r.y1 - r.y0));
+  for (let y = r.y0; y < r.y1; y++) {
+    teil.set(raster.subarray(y * breite + r.x0, y * breite + r.x1), (y - r.y0) * w);
+  }
+  return paletteNachzaehlen(palette, teil).filter((e) => e.stiche > 0);
 }
 
 /** Kantenlänge eines Quadrats in Millimetern, wenn es mehrere Blätter werden. */

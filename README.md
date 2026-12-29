@@ -668,6 +668,9 @@ Das Muster merkt sich, wo ein Stück eingesetzt wurde
 Verschieben, Vergrößern, Drehen und Wegnehmen. Mit „Motyw" lässt es sich auch
 gleich ziehen. Darunter kommt zum Vorschein, was vorher dort war.
 
+Liegen Motive übereinander, holt „Przenieś na wierzch" das angefasste nach
+vorn. Von Hand Darübergemaltes bleibt dabei stehen.
+
 Das hält über den Detailregler, eine geänderte Farbzahl, gespeicherte Stände
 und die Sicherung im Internet hinweg (dort als `<stand>.motive.gz` neben dem
 Raster). Nur wenn das Raster selbst ein anderes wird – neue Größe, anderes
@@ -764,6 +767,15 @@ sind 24 bis 46. Drei Knöpfe wählen die Größe direkt: 46, 36 oder 29 Quadrate
 also 3,9 mm, 5,0 mm oder 6,2 mm. Passt das Muster auf ein
 Blatt, werden sie so groß wie möglich. Die Wahl merkt sich das Gerät
 (`src/lib/druck/quadratgroesse.ts`).
+
+Statt des ganzen Musters lässt sich auch **eine einzelne Seite** drucken
+(`src/components/Druckbereich.tsx`). Ein Tipp auf die Vorschau nimmt eines der
+Blätter des ganzen Ausdrucks, mit gleicher Quadratgröße und Nummer – so lässt
+sich nach einer Änderung ein Blatt austauschen. Ein gezogenes Rechteck oder
+ein eingesetztes Motiv füllt dagegen die Seite. Die Garnliste dazu
+kommt von selbst mit, sobald der Bereich eine Farbe enthält, die auf diesem
+Gerät noch auf keiner gedruckten Liste des Musters stand
+(`src/lib/druck/gedruckte-farben.ts`); an- und abwählen lässt sie sich immer.
 
 Der Garnverbrauch ist geschätzt: ein volles Kreuz zieht den Faden zweimal
 über die Diagonale und zweimal auf der Rückseite entlang, das sind rund
