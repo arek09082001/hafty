@@ -24,7 +24,7 @@ import {
   type PalettenEintrag,
 } from "@/lib/muster/typen";
 import { bearbeitungUmschreiben, zusammenfuehren } from "@/lib/muster/raster";
-import type { Platzierung } from "@/lib/muster/platzierung";
+import { platzierungenUmschreiben, type Platzierung } from "@/lib/muster/platzierung";
 import { kennzahlenBerechnen } from "@/lib/muster/glaettung";
 import { arbeitsstandLaden, arbeitsstandSichern } from "@/lib/speicher/browserspeicher";
 import { standSichern, type Stand } from "@/lib/speicher/staende";
@@ -122,7 +122,7 @@ type Zustand = {
 
 type Aktion =
   /** Ergebnis eines vollen Durchlaufs: untere Ebene neu, Bearbeitungen bleiben. */
-  | { art: "erzeugt"; muster: Muster }
+  | { art: "erzeugt"; muster: Muster; platzierungen: Platzierung[] }
   /** Antwort des Reglers: das Muster wird aus dem gerade geltenden gebaut. */
   | { art: "geglaettet"; antwort: Geglaettet }
   /** Einen kompletten Stand einsetzen (gespeicherter Stand, Wiederherstellung). */
@@ -208,6 +208,7 @@ function reduzieren(zustand: Zustand, aktion: Aktion): Zustand {
       const muster = zustand.muster;
       if (!muster) return zustand;
       const { antwort } = aktion;
+      const gleichGross = muster.breite === antwort.breite && muster.hoehe === antwort.hoehe;
       return {
         muster: {
           breite: antwort.breite,
@@ -215,10 +216,9 @@ function reduzieren(zustand: Zustand, aktion: Aktion): Zustand {
           basis: antwort.raster,
           // Auf ein anders großes Raster lassen sich die Handbearbeitungen
           // nicht übertragen – sie lägen an willkürlichen Stellen.
-          bearbeitung:
-            muster.breite === antwort.breite && muster.hoehe === antwort.hoehe
-              ? bearbeitungUmschreiben(muster.bearbeitung, muster.palette, antwort.palette)
-              : new Int16Array(antwort.raster.length).fill(-1),
+          bearbeitung: gleichGross
+            ? bearbeitungUmschreiben(muster.bearbeitung, muster.palette, antwort.palette)
+            : new Int16Array(antwort.raster.length).fill(-1),
           palette: antwort.palette,
           kennzahlen: antwort.kennzahlen,
           farbenVorher: antwort.farbenVorher,
@@ -230,9 +230,11 @@ function reduzieren(zustand: Zustand, aktion: Aktion): Zustand {
         // danach sinnlos oder sogar falsch.
         rueckgaengigStapel: [],
         wiederholenStapel: [],
-        // Die Felder werden dabei neu gerechnet; wo ein Motiv lag, weiß
-        // danach niemand mehr.
-        platzierungen: [],
+        // Eingesetzte Motive liegen auf der Bearbeitungsebene und bleiben
+        // mit ihr stehen – also bleiben sie auch anfassbar.
+        platzierungen: gleichGross
+          ? platzierungenUmschreiben(zustand.platzierungen, muster.palette, antwort.palette)
+          : [],
       };
     }
 
@@ -243,7 +245,7 @@ function reduzieren(zustand: Zustand, aktion: Aktion): Zustand {
         muster: aktion.muster,
         rueckgaengigStapel: [],
         wiederholenStapel: [],
-        platzierungen: [],
+        platzierungen: aktion.platzierungen,
       };
 
     case "ersetzen":
@@ -926,6 +928,7 @@ export function MusterProvider({ children }: { children: ReactNode }) {
   }, [bildEntfernen, kennungenSetzen]);
 
   // --- Der volle Durchlauf --------------------------------------------------
+  const platzierungen = zustand.platzierungen;
   const erzeugen = useCallback(async () => {
     if (!bild) {
       setFehler("arbeit.fehlerKeinBild");
@@ -1009,15 +1012,18 @@ export function MusterProvider({ children }: { children: ReactNode }) {
         garneZusammengelegt: antwort.garneZusammengelegt,
         bildKennung: bild.kennung,
       };
-      ausloesen({ art: "erzeugt", muster: neu });
+      // Bleiben die Bearbeitungen, bleiben auch die eingesetzten Motive.
+      const motive = passt
+        ? platzierungenUmschreiben(platzierungen, muster.palette, antwort.palette)
+        : [];
+      ausloesen({ art: "erzeugt", muster: neu, platzierungen: motive });
 
       // Ein großer Schritt – der Stand wird von selbst gesichert.
       void sichernRef.current?.(
         neu,
         passt ? "staende.farbanzahlGeaendert" : "staende.neuErzeugt",
         false,
-        // Neu gerechnet – wo vorher Motive lagen, gilt nicht mehr.
-        [],
+        motive,
       );
       return true;
     } catch {
@@ -1027,7 +1033,7 @@ export function MusterProvider({ children }: { children: ReactNode }) {
       setLaeuft(false);
       setFortschritt(null);
     }
-  }, [bild, einstellungen, garne, muster, auftragSenden]);
+  }, [bild, einstellungen, garne, muster, platzierungen, auftragSenden]);
 
   // --- Nachrechnen für die beiden Regler ------------------------------------
   /**

@@ -47,7 +47,18 @@ import {
   type Motivsatz,
 } from "@/lib/speicher/motive";
 import { einstellungenLesen, type Einstellungen, type PalettenEintrag } from "@/lib/muster/typen";
-import { browserdatenbank, LADEN_PROJEKTE, LADEN_STAENDE } from "@/lib/speicher/browserspeicher";
+import {
+  browserdatenbank,
+  entpacken,
+  LADEN_PROJEKTE,
+  LADEN_STAENDE,
+  packen,
+} from "@/lib/speicher/browserspeicher";
+import {
+  platzierungenAlsText,
+  platzierungenAusText,
+  type Platzierung,
+} from "@/lib/muster/platzierung";
 import type { Textschluessel } from "@/lib/sprache/texte";
 import type { Ausschnitt } from "@/lib/muster/ausschnitt";
 import {
@@ -273,7 +284,11 @@ async function standEntfernen(kennung: string): Promise<void> {
   if (!projektId || !standId) return;
 
   try {
-    await dateienLoeschen([rasterPfad(projektId, standId), vorschauPfad(projektId, standId)]);
+    await dateienLoeschen([
+      rasterPfad(projektId, standId),
+      vorschauPfad(projektId, standId),
+      platzierungenPfad(projektId, standId),
+    ]);
   } catch {
     // Bleiben die Dateien liegen, findet sie ohne ihre Zeile niemand mehr.
   }
@@ -368,6 +383,28 @@ function vorschauPfad(projektId: string, standId: string) {
 }
 
 /**
+ * Wo in einem Stand eingesetzte Motive liegen.
+ *
+ * Eine eigene Datei neben dem Raster und keine neue Spalte: so braucht eine
+ * schon eingerichtete Sicherung keine weitere Migration.
+ */
+function platzierungenPfad(projektId: string, standId: string) {
+  return `${projektId}/staende/${standId}.motive.gz`;
+}
+
+/** Fehlt die Datei oder ist sie unlesbar, ist der Stand trotzdem heil. */
+async function platzierungenHolen(projektId: string, standId: string): Promise<Platzierung[]> {
+  const datei = await dateiHolen(platzierungenPfad(projektId, standId));
+  if (!datei) return [];
+  try {
+    const bytes = await entpacken(new Uint8Array(await datei.arrayBuffer()));
+    return platzierungenAusText(new TextDecoder().decode(bytes));
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Die Projektzeile in die Ferne bringen. Gibt zurück, ob sie danach dort
  * steht – daran hängt, ob ein Stand dieses Projekts hinaufgehen darf.
  *
@@ -444,6 +481,15 @@ async function standHochladen(id: string, schonOben: Set<string>): Promise<Ergeb
     },
   ]);
 
+  // Vor dem Raster: ohne Raster holt ein anderes Gerät den Stand noch nicht,
+  // und so bekommt es ihn nie ohne seine Motive.
+  if (stand.platzierungen?.length) {
+    const text = new TextEncoder().encode(platzierungenAlsText(stand.platzierungen));
+    await dateiHochladen(
+      platzierungenPfad(stand.musterId, stand.id),
+      new Blob([(await packen(text)) as BlobPart], { type: "application/gzip" }),
+    );
+  }
   await dateiHochladen(
     rasterPfad(stand.musterId, stand.id),
     new Blob([stand.raster as BlobPart], { type: "application/gzip" }),
@@ -645,6 +691,7 @@ export async function ausDerFerneHolen(): Promise<number> {
           einstellungen: einstellungenLesen(s.einstellungen),
           breite: s.breite ?? undefined,
           hoehe: s.hoehe ?? undefined,
+          platzierungen: await platzierungenHolen(s.projekt_id, s.id),
         };
         await standSatzSchreiben(satz);
         geholt++;
