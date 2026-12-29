@@ -6,16 +6,18 @@ import { Abschnitt } from "@/components/Abschnitt";
 import { Knopf, KnopfLink } from "@/components/Knopf";
 import { Hinweis } from "@/components/Hinweis";
 import { Legende } from "@/components/Legende";
+import { Zahlenwahl } from "@/components/Zahlenwahl";
 import { Rasteransicht, useZoom } from "@/components/Rasteransicht";
 import { useMuster } from "@/lib/zustand/MusterProvider";
 import { cmText, sticheInCm } from "@/lib/muster/typen";
 import { freieFelder, paletteNachzaehlen } from "@/lib/muster/raster";
-import { blattanzahl, musterAlsPdf, seitenzahl } from "@/lib/druck/pdf";
+import { blattanzahl, musterAlsPdf, quadratMillimeter, seitenzahl } from "@/lib/druck/pdf";
 import {
+  MAX_QUADRATE,
+  MIN_QUADRATE,
   QUADRATGROESSEN,
-  quadratgroesseLaden,
-  quadratgroesseMerken,
-  type Quadratgroesse,
+  quadrateLaden,
+  quadrateMerken,
 } from "@/lib/druck/quadratgroesse";
 import { garnlaengeMeter, meterText } from "@/lib/druck/garnverbrauch";
 import { useSprache } from "@/lib/sprache/SprachProvider";
@@ -42,8 +44,8 @@ export function MusterDrucken() {
   const { melden } = useMeldungen();
   const [datei, setDatei] = useState<{ url: string; name: string; offen: boolean } | null>(null);
   // Darf schon beim ersten Zeichnen aus dem Browserspeicher kommen: solange
-  // `bereit` nicht steht, ist von der Größe nichts zu sehen.
-  const [quadratgroesse, setQuadratgroesse] = useState<Quadratgroesse>(quadratgroesseLaden);
+  // `bereit` nicht steht, ist von der Anzahl nichts zu sehen.
+  const [quadrate, setQuadrate] = useState(quadrateLaden);
   const zoom = useZoom(4);
   const flaeche = useRef<HTMLDivElement>(null);
   const eingepasst = useRef(false);
@@ -91,10 +93,10 @@ export function MusterDrucken() {
 
   const breiteCm = sticheInCm(muster.breite, einstellungen.stoffzaehlung);
   const hoeheCm = sticheInCm(muster.hoehe, einstellungen.stoffzaehlung);
-  const blaetter = blattanzahl(muster.breite, muster.hoehe, quadratgroesse);
+  const blaetter = blattanzahl(muster.breite, muster.hoehe, quadrate);
   // Passt das Muster selbst mit den größten Quadraten auf ein Blatt, gibt es
   // nichts zu wählen: sie werden dann ohnehin so groß wie möglich.
-  const immerEinBlatt = blattanzahl(muster.breite, muster.hoehe, "sehrGross") === 1;
+  const immerEinBlatt = blattanzahl(muster.breite, muster.hoehe, MIN_QUADRATE) === 1;
 
   // Gezählt wird das, was jetzt im Muster steht, und nicht das, was beim
   // Erzeugen herauskam: von Hand gemalte Stiche und freigestellte Motive
@@ -109,11 +111,11 @@ export function MusterDrucken() {
     0,
   );
 
-  function groesseWaehlen(groesse: Quadratgroesse) {
-    if (groesse === quadratgroesse) return;
-    setQuadratgroesse(groesse);
-    quadratgroesseMerken(groesse);
-    // Die fertige Datei hat noch die alte Größe – sie darf nicht mehr
+  function quadrateWaehlen(neu: number) {
+    if (neu === quadrate) return;
+    setQuadrate(neu);
+    quadrateMerken(neu);
+    // Die fertige Datei hat noch die alte Aufteilung – sie darf nicht mehr
     // angeboten werden.
     setDatei(null);
   }
@@ -132,7 +134,7 @@ export function MusterDrucken() {
         raster,
         palette: paletteGebraucht,
         stoffzaehlung: einstellungen.stoffzaehlung,
-        quadratgroesse,
+        quadrate,
         t,
         zahl,
         landeskennung,
@@ -218,29 +220,54 @@ export function MusterDrucken() {
             hinweis={t(immerEinBlatt ? "druck.quadratEinBlatt" : "druck.quadratHinweis")}
           >
             {immerEinBlatt ? null : (
-              <div className="grid grid-cols-3 gap-2">
-                {QUADRATGROESSEN.map(({ wert, titel }) => {
-                  const gewaehlt = quadratgroesse === wert;
-                  const anzahl = zahl(blattanzahl(muster.breite, muster.hoehe, wert));
-                  return (
-                    <button
-                      key={wert}
-                      type="button"
-                      onClick={() => groesseWaehlen(wert)}
-                      aria-pressed={gewaehlt}
-                      disabled={laeuft}
-                      className={`flex min-h-[72px] flex-col items-center justify-center rounded-xl border-2 px-2 py-2 text-center leading-tight disabled:cursor-not-allowed disabled:opacity-40 ${
-                        gewaehlt
-                          ? "border-hauptaktion bg-gewaehlt hover:bg-gewaehlt-tief"
-                          : "border-linie bg-white hover:bg-hinweis"
-                      }`}
-                    >
-                      <span className="text-[1.05rem] font-semibold">{t(titel)}</span>
-                      <span className="mt-1 text-[1rem]">{t("druck.quadratKartki", { anzahl })}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <>
+                <div className="grid grid-cols-3 gap-2">
+                  {QUADRATGROESSEN.map(({ quadrate: wert, titel }) => {
+                    const gewaehlt = quadrate === wert;
+                    const anzahl = zahl(blattanzahl(muster.breite, muster.hoehe, wert));
+                    return (
+                      <button
+                        key={wert}
+                        type="button"
+                        onClick={() => quadrateWaehlen(wert)}
+                        aria-pressed={gewaehlt}
+                        disabled={laeuft}
+                        className={`flex min-h-[72px] flex-col items-center justify-center rounded-xl border-2 px-2 py-2 text-center leading-tight disabled:cursor-not-allowed disabled:opacity-40 ${
+                          gewaehlt
+                            ? "border-hauptaktion bg-gewaehlt hover:bg-gewaehlt-tief"
+                            : "border-linie bg-white hover:bg-hinweis"
+                        }`}
+                      >
+                        <span className="text-[1.05rem] font-semibold">{t(titel)}</span>
+                        <span className="mt-1 text-[1rem]">{t("druck.quadratKartki", { anzahl })}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-5">
+                  <Zahlenwahl
+                    beschriftung={t("druck.quadrateBreite")}
+                    wert={quadrate}
+                    min={MIN_QUADRATE}
+                    max={MAX_QUADRATE}
+                    onAendern={quadrateWaehlen}
+                    gesperrt={laeuft}
+                    hinweis={
+                      // Auf einem einzigen Blatt wachsen die Quadrate über
+                      // die eingestellte Größe hinaus.
+                      blaetter === 1
+                        ? t("druck.quadratEinBlatt")
+                        : t("druck.quadrateErgebnis", {
+                            mm: quadratMillimeter(quadrate).toLocaleString(landeskennung, {
+                              minimumFractionDigits: 1,
+                              maximumFractionDigits: 1,
+                            }),
+                            anzahl: zahl(blaetter),
+                          })
+                    }
+                  />
+                </div>
+              </>
             )}
           </Abschnitt>
 
@@ -288,7 +315,7 @@ export function MusterDrucken() {
                       muster.breite,
                       muster.hoehe,
                       paletteGebraucht.length,
-                      quadratgroesse,
+                      quadrate,
                     ),
                   ),
                 })}

@@ -31,7 +31,6 @@ import { garnname } from "@/lib/farbe/farbwort";
 import { cmText, sticheInCm, type PalettenEintrag } from "@/lib/muster/typen";
 import { freieFelder } from "@/lib/muster/raster";
 import { garnlaengeMeter, meterText } from "./garnverbrauch";
-import { QUADRATGROESSEN, type Quadratgroesse } from "./quadratgroesse";
 import type { Textschluessel } from "@/lib/sprache/texte";
 
 /** A4 hochkant in Punkten. */
@@ -44,6 +43,9 @@ const KOPF_HOEHE = 54;
 const LEISTE = 20;
 /** Größer werden die Kästchen auch bei kleinen Mustern nicht (in Punkten). */
 const MAX_KAESTCHEN = 22;
+/** Was für das Raster selbst übrig bleibt. */
+const NUTZBAR_BREITE = SEITE_BREITE - 2 * RAND - LEISTE;
+const NUTZBAR_HOEHE = SEITE_HOEHE - 2 * RAND - KOPF_HOEHE - LEISTE;
 
 const SCHWARZ = rgb(0, 0, 0);
 const GRAU = rgb(0.55, 0.55, 0.55);
@@ -64,7 +66,8 @@ export type Druckauftrag = {
    */
   palette: PalettenEintrag[];
   stoffzaehlung: number;
-  quadratgroesse: Quadratgroesse;
+  /** Wie viele Quadrate nebeneinander auf ein Blatt kommen. */
+  quadrate: number;
   t: Uebersetzer;
   zahl: (n: number) => string;
   landeskennung: string;
@@ -82,42 +85,34 @@ type Blattplan = {
 /**
  * Aufteilung auf Blätter, ohne dass ein Stich zweimal vorkommt.
  *
- * Es werden so wenige Blätter wie möglich, und das Muster verteilt sich
- * gleichmäßig darauf – sonst bliebe für das letzte Blatt oft nur ein
- * schmaler Streifen.
+ * Jedes Blatt wird voll, bevor das nächste anfängt: in der Breite stehen
+ * immer genau so viele Quadrate, wie eingestellt sind, und nur das letzte
+ * Blatt bekommt den Rest. Früher verteilte sich das Muster gleichmäßig, und
+ * bei 140 Stichen standen statt 46 nur 35 auf jedem Blatt.
  *
  * Passt das ganze Muster auf ein Blatt, werden die Kästchen so groß wie
- * möglich gemacht, mindestens aber so groß wie gewählt. Über mehrere Blätter
- * haben sie immer genau die gewählte Größe, egal wie viele Stiche auf ein
- * Blatt fallen: wer von einem Muster zum nächsten wechselt, soll sich nicht
- * umgewöhnen müssen.
+ * möglich gemacht, mindestens aber so groß wie eingestellt.
  */
-function blattplan(breite: number, hoehe: number, groesse: Quadratgroesse): Blattplan {
-  const gewaehlt = QUADRATGROESSEN.find((g) => g.wert === groesse)!.punkte;
-  const nutzbarBreite = SEITE_BREITE - 2 * RAND - LEISTE;
-  const nutzbarHoehe = SEITE_HOEHE - 2 * RAND - KOPF_HOEHE - LEISTE;
+function blattplan(breite: number, hoehe: number, quadrate: number): Blattplan {
+  const spaltenJeBlatt = quadrate;
+  const reihenJeBlatt = Math.floor(NUTZBAR_HOEHE / (NUTZBAR_BREITE / quadrate));
 
-  const blaetterWaagerecht = Math.ceil(breite / Math.floor(nutzbarBreite / gewaehlt));
-  const blaetterSenkrecht = Math.ceil(hoehe / Math.floor(nutzbarHoehe / gewaehlt));
+  const blaetterWaagerecht = Math.ceil(breite / spaltenJeBlatt);
+  const blaetterSenkrecht = Math.ceil(hoehe / reihenJeBlatt);
 
   const einBlatt = blaetterWaagerecht === 1 && blaetterSenkrecht === 1;
   const kaestchen = einBlatt
-    ? Math.min(MAX_KAESTCHEN, nutzbarBreite / breite, nutzbarHoehe / hoehe)
-    : gewaehlt;
-
-  // Das Ende eines Blattes ist der Anfang des nächsten – dieselbe Rechnung,
-  // deshalb kann weder etwas doppelt vorkommen noch etwas fehlen.
-  const grenzeX = (spalte: number) => Math.floor((spalte * breite) / blaetterWaagerecht);
-  const grenzeY = (reihe: number) => Math.floor((reihe * hoehe) / blaetterSenkrecht);
+    ? Math.min(MAX_KAESTCHEN, NUTZBAR_BREITE / breite, NUTZBAR_HOEHE / hoehe)
+    : NUTZBAR_BREITE / quadrate;
 
   const blaetter: Blattplan["blaetter"] = [];
   for (let reihe = 0; reihe < blaetterSenkrecht; reihe++) {
     for (let spalte = 0; spalte < blaetterWaagerecht; spalte++) {
       blaetter.push({
-        x0: grenzeX(spalte),
-        y0: grenzeY(reihe),
-        x1: grenzeX(spalte + 1),
-        y1: grenzeY(reihe + 1),
+        x0: spalte * spaltenJeBlatt,
+        y0: reihe * reihenJeBlatt,
+        x1: Math.min(breite, (spalte + 1) * spaltenJeBlatt),
+        y1: Math.min(hoehe, (reihe + 1) * reihenJeBlatt),
         spalte,
         reihe,
       });
@@ -333,9 +328,9 @@ export function seitenzahl(
   breite: number,
   hoehe: number,
   farben: number,
-  groesse: Quadratgroesse,
+  quadrate: number,
 ): number {
-  return 1 + garnlistenSeiten(farben) + blattanzahl(breite, hoehe, groesse);
+  return 1 + garnlistenSeiten(farben) + blattanzahl(breite, hoehe, quadrate);
 }
 
 /** Die Garnliste. Läuft bei vielen Farben über mehrere Seiten weiter. */
@@ -644,7 +639,7 @@ export async function musterAlsPdf(auftrag: Druckauftrag): Promise<Blob> {
   const normal = await pdf.embedFont(normalBytes, { subset: true });
   const fett = await pdf.embedFont(fettBytes, { subset: true });
 
-  const plan = blattplan(auftrag.breite, auftrag.hoehe, auftrag.quadratgroesse);
+  const plan = blattplan(auftrag.breite, auftrag.hoehe, auftrag.quadrate);
   const breiteCm = sticheInCm(auftrag.breite, auftrag.stoffzaehlung);
   const hoeheCm = sticheInCm(auftrag.hoehe, auftrag.stoffzaehlung);
 
@@ -704,6 +699,11 @@ async function schriftHolen(pfad: string): Promise<ArrayBuffer> {
 }
 
 /** Wie viele Blätter der Ausdruck bekommt – für die Anzeige vor dem Drucken. */
-export function blattanzahl(breite: number, hoehe: number, groesse: Quadratgroesse): number {
-  return blattplan(breite, hoehe, groesse).blaetter.length;
+export function blattanzahl(breite: number, hoehe: number, quadrate: number): number {
+  return blattplan(breite, hoehe, quadrate).blaetter.length;
+}
+
+/** Kantenlänge eines Quadrats in Millimetern, wenn es mehrere Blätter werden. */
+export function quadratMillimeter(quadrate: number): number {
+  return (NUTZBAR_BREITE / quadrate) * (25.4 / 72);
 }

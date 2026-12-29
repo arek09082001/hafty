@@ -432,6 +432,9 @@ export const TEXTE = {
   "druck.quadratNormal": "Zwykłe",
   "druck.quadratGross": "Duże",
   "druck.quadratSehrGross": "Bardzo duże",
+  "druck.quadrateBreite": "Kwadraciki na szerokość kartki",
+  "druck.quadrateErgebnis":
+    "Jeden kwadracik ma {mm} mm. Wzór zajmie {anzahl} {anzahl|kartkę|kartki|kartek}. Na ostatniej kartce w rzędzie może być mniej kwadracików.",
   "druck.quadratKartki": "{anzahl} {anzahl|kartka|kartki|kartek}",
   "druck.ausDrucker": "To wyjdzie z drukarki",
   "druck.seiteVorschau": "Strona z podglądem gotowego haftu",
