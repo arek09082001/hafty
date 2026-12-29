@@ -34,10 +34,17 @@ import {
 } from "./browserspeicher";
 import { rasterEntpacken } from "./rle";
 import { vormerken } from "./abgleichliste";
-import { staendeKurz, staendeZaehlen, standSichern, type Stand } from "./staende";
-import { zusammenfuehren } from "@/lib/muster/raster";
+import {
+  staendeKurz,
+  staendeZaehlen,
+  standHolen,
+  standSichern,
+  vorschauBauen,
+  type Stand,
+} from "./staende";
+import { paletteNachzaehlen, zusammenfuehren } from "@/lib/muster/raster";
 import type { Platzierung } from "@/lib/muster/platzierung";
-import { einstellungenLesen, type Einstellungen, type PalettenEintrag } from "@/lib/muster/typen";
+import { LEER, einstellungenLesen, type Einstellungen, type PalettenEintrag } from "@/lib/muster/typen";
 import type { Ausschnitt } from "@/lib/muster/ausschnitt";
 
 /** So liegt ein Projekt in der Datenbank. */
@@ -62,6 +69,17 @@ export type Projektsatz = {
   bildGesichert?: boolean;
 };
 
+/** Das Muster eines Projekts, wie es zuletzt aussah. */
+export type Musteransicht = {
+  /** Adresse des Vorschaubildes – gilt nur, solange die Seite offen ist. */
+  vorschauUrl: string | null;
+  breite: number | null;
+  hoehe: number | null;
+  farben: number;
+  /** Kein einziger Stich darauf: eine Kanwa, mit der nie jemand anfing. */
+  leer: boolean;
+};
+
 /** Ein Projekt, wie es die Startseite zeigt. */
 export type Projektuebersicht = {
   id: string;
@@ -71,6 +89,11 @@ export type Projektuebersicht = {
   /** Adresse des kleinen Fotos – gilt nur, solange die Seite offen ist. */
   bildUrl: string | null;
   masse: { breite: number; hoehe: number } | null;
+  /** Aus einem Foto entstanden – und nicht aus einer leeren Kanwa. */
+  ausFoto: boolean;
+  /** Das Muster, das zuletzt geöffnet war und mit dem es in Schritt 3 weitergeht. */
+  inArbeit: boolean;
+  aktuell: Musteransicht | null;
   /** Wie viele Stände es insgesamt gibt. */
   staendeAnzahl: number;
   /** Die neuesten Stände für die Leiste unter dem Bild. */
@@ -255,25 +278,89 @@ export async function projekteLaden(hoechstens = 12): Promise<Projektuebersicht[
       .sort((a, b) => b.zuletztAm.localeCompare(a.zuletztAm))
       .slice(0, hoechstens);
 
+    const arbeit = await arbeitsstandLaden();
+
     return await Promise.all(
-      neueste.map(async (p) => ({
-        id: p.id,
-        name: p.name,
-        zuletztAm: p.zuletztAm,
-        angelegtAm: p.angelegtAm,
-        bildUrl: p.bildVorschau
-          ? URL.createObjectURL(p.bildVorschau)
-          : p.bild
-            ? URL.createObjectURL(p.bild)
-            : null,
-        masse: p.bildMasse,
-        staendeAnzahl: await staendeZaehlen(p.id),
-        staende: await staendeKurz(p.id, STAENDE_IN_DER_UEBERSICHT),
-      })),
+      neueste.map(async (p) => {
+        const staende = await staendeKurz(p.id, STAENDE_IN_DER_UEBERSICHT);
+        const inArbeit = arbeit?.musterId === p.id;
+        return {
+          id: p.id,
+          name: p.name,
+          zuletztAm: p.zuletztAm,
+          angelegtAm: p.angelegtAm,
+          bildUrl: p.bildVorschau
+            ? URL.createObjectURL(p.bildVorschau)
+            : p.bild
+              ? URL.createObjectURL(p.bild)
+              : null,
+          masse: p.bildMasse,
+          staendeAnzahl: await staendeZaehlen(p.id),
+          staende,
+          ausFoto: p.bild !== null || p.bildVorschau !== null || p.bildMasse !== null,
+          inArbeit,
+          aktuell: await ansichtBauen(inArbeit ? arbeit : null, staende[0]),
+        };
+      }),
     );
   } catch {
     return [];
   }
+}
+
+/**
+ * Wie das Muster zuletzt aussah.
+ *
+ * Normalerweise ist das der neueste Stand, und dessen Bildchen liegt schon
+ * bereit. Wurde seither weitergemalt, ist der Arbeitsstand neuer – und den
+ * öffnet `projektOeffnen` auch. Dann muss die Liste ihn zeigen und nicht die
+ * Fassung davor.
+ */
+async function ansichtBauen(
+  arbeit: Arbeitsstand | null,
+  neuester: Stand | undefined,
+): Promise<Musteransicht | null> {
+  try {
+    if (arbeit && hatUngesichertes(arbeit)) return await ansichtAusRaster(arbeit);
+    if (!neuester) return null;
+
+    const gestickt = neuester.palette.some((e) => e.stiche > 0);
+    if (!neuester.vorschauUrl || !gestickt) {
+      // Entweder fehlt das Bildchen, oder die Farbliste nennt keinen Stich.
+      // Das zweite kann auch an einer unvollständigen Liste liegen: „leer“
+      // heißt hier „kann weg“, deshalb zählt dafür nur das Raster selbst.
+      const inhalt = await standHolen(neuester);
+      if (inhalt) return await ansichtAusRaster(inhalt);
+    }
+    return {
+      vorschauUrl: neuester.vorschauUrl,
+      breite: neuester.breite,
+      hoehe: neuester.hoehe,
+      farben: neuester.farben,
+      leer: false,
+    };
+  } catch {
+    // Ohne Ansicht bleibt der Eintrag trotzdem in der Liste.
+    return null;
+  }
+}
+
+async function ansichtAusRaster(m: {
+  breite: number;
+  hoehe: number;
+  basis: Uint16Array;
+  bearbeitung: Int16Array;
+  palette: PalettenEintrag[];
+}): Promise<Musteransicht> {
+  const raster = zusammenfuehren(m.basis, m.bearbeitung);
+  const bild = await vorschauBauen(m.breite, m.hoehe, raster, m.palette);
+  return {
+    vorschauUrl: bild ? URL.createObjectURL(bild) : null,
+    breite: m.breite,
+    hoehe: m.hoehe,
+    farben: paletteNachzaehlen(m.palette, raster).filter((e) => e.stiche > 0).length,
+    leer: raster.every((feld) => feld === LEER),
+  };
 }
 
 /**

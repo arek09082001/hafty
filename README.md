@@ -262,7 +262,15 @@ der Festplatte suchen.
 Die Startseite (`src/app/Startseite.tsx`) zeigt deshalb, was da ist: je
 hochgeladenem Bild eine Kachel mit dem Foto, dem Zeitpunkt der letzten
 Änderung und den letzten Ständen als Bildchen. Ein Tipp auf die Kachel öffnet
-den neuesten Stand, ein Tipp auf ein Bildchen genau diesen.
+den neuesten Stand, ein Tipp auf ein Bildchen genau diesen. Muster ohne Foto
+zeigen statt des Fotos sich selbst.
+
+Unter „Zarządzaj wzorami" (`src/app/wzory`) steht jedes Muster so, wie es
+**zuletzt aussah** – auch mit dem, was seit dem letzten Stand gemalt wurde.
+Mehrere heißen „Pusta kanwa", und am Namen allein ist nicht zu sehen, welches
+weg kann. Kanwas ohne einen einzigen Stich sind gekennzeichnet und lassen
+sich einzeln anzeigen; die Rückfrage vor dem Löschen zeigt das Muster noch
+einmal.
 
 Geöffnet wird, indem der gewünschte Stand zum **Arbeitsstand** gemacht wird –
 genau der, den die App nach einem Absturz ohnehin zurückholt

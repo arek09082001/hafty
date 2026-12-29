@@ -521,6 +521,9 @@ export const TEXTE = {
   "start.loeschenText":
     "Zdjęcie i wszystkie zapisane wersje zostaną usunięte – z tego urządzenia i z kopii w internecie. Tego nie da się cofnąć.",
 
+  "start.loeschenTextOhneFoto":
+    "Wzór i wszystkie jego zapisane wersje zostaną usunięte – z tego urządzenia i z kopii w internecie. Tego nie da się cofnąć.",
+
   // --- Kopia w internecie --------------------------------------------------
   "sicherung.gesichert": "Zapisane w internecie",
   "sicherung.laeuft": "Zapisywanie …",
@@ -626,6 +629,20 @@ export const TEXTE = {
   "verwalten.alleMotive": "Moje motywy ({anzahl})",
   "verwalten.motiveErklaerung":
     "Motywy należą do Pani, nie do jednego wzoru: raz zapisane, można je wstawić do każdego wzoru – także na pustą kanwę.",
+  "verwalten.ohneVorschau": "brak podglądu",
+  "verwalten.masse": "{breite} × {hoehe} ściegów",
+  "verwalten.geaendert": "Ostatnia zmiana: {zeit}",
+  "verwalten.angelegt": "Utworzono: {zeit}",
+  "verwalten.leer": "Pusta – bez ściegów",
+  "verwalten.leerHinweis": "Na tej kanwie nie ma ani jednego ściegu.",
+  "verwalten.inArbeit": "Ostatnio otwarty",
+  "verwalten.inArbeitHinweis": "Uwaga: to jest wzór, który był ostatnio otwarty.",
+  "verwalten.filter": "Pokaż",
+  "verwalten.filterAlle": "Wszystkie",
+  "verwalten.filterFoto": "Ze zdjęcia",
+  "verwalten.filterKanwa": "Bez zdjęcia",
+  "verwalten.filterLeer": "Puste kanwy",
+  "verwalten.bildOeffnen": "Otwórz wzór „{name}”",
   "verwalten.nichtsGefunden": "Nic nie znaleziono dla „{suche}”.",
   "verwalten.umbenennen": "Zmień nazwę",
   "verwalten.umbenennenTitel": "Nowa nazwa",

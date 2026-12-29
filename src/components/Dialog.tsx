@@ -39,6 +39,7 @@ export function Dialog({
 }) {
   const { t } = useSprache();
   const ersterKnopf = useRef<HTMLButtonElement>(null);
+  const abbrechenKnopf = useRef<HTMLButtonElement>(null);
   const fenster = useRef<HTMLDivElement>(null);
 
   /**
@@ -67,8 +68,11 @@ export function Dialog({
       return;
     }
     // Ohne Blättern: in einem hohen Fenster stünde sonst gleich das Ende da.
-    ersterKnopf.current?.focus({ preventScroll: true });
-  }, [offen]);
+    // Vor dem Löschen liegt der Fokus auf dem harmlosen Knopf: eine
+    // versehentliche Eingabetaste darf nichts wegwerfen.
+    const ziel = bestaetigenArt === "gefahr" ? abbrechenKnopf.current : null;
+    (ziel ?? ersterKnopf.current)?.focus({ preventScroll: true });
+  }, [offen, bestaetigenArt]);
 
   useEffect(() => {
     if (!offen) return;
@@ -99,7 +103,7 @@ export function Dialog({
             {bestaetigenText}
           </Knopf>
           {nurSchliessen ? null : (
-            <Knopf art="neben" onClick={onAbbrechen}>
+            <Knopf ref={abbrechenKnopf} art="neben" onClick={onAbbrechen}>
               {abbrechenText ?? t("allgemein.abbrechen")}
             </Knopf>
           )}

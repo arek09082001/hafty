@@ -95,7 +95,7 @@ export type Standsatz = {
  * Kante). Es war lange halb so groß – das reichte für die Leiste, aber die
  * Kachelübersicht zeigt es inzwischen über vierhundert Punkte breit.
  */
-async function vorschauBauen(
+export async function vorschauBauen(
   breite: number,
   hoehe: number,
   raster: Uint16Array,
