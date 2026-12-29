@@ -32,15 +32,19 @@ export function Zahlenwahl({
   einheit,
   onAendern,
   hinweis,
+  gesperrt = false,
 }: {
   beschriftung: string;
   wert: number;
   min: number;
   max: number;
   schritt?: number | ((wert: number) => number);
-  einheit: string;
+  /** Ohne Einheit wird das Feld schmaler und passt in eine Seitenspalte. */
+  einheit?: string;
   onAendern: (neu: number) => void;
   hinweis?: string;
+  /** Solange gerechnet wird, darf sich nichts ändern. */
+  gesperrt?: boolean;
 }) {
   const { t } = useSprache();
   const feldId = useId();
@@ -77,11 +81,11 @@ export function Zahlenwahl({
       <label htmlFor={feldId} className="text-[1.2rem] font-semibold">
         {beschriftung}
       </label>
-      <div className="flex flex-wrap items-center gap-4">
+      <div className={`flex flex-wrap items-center ${einheit ? "gap-4" : "gap-3"}`}>
         <Knopf
           art="neben"
           onClick={() => onAendern(begrenzen(wert - stufe(wert - 1)))}
-          disabled={wert <= min}
+          disabled={gesperrt || wert <= min}
           aria-label={t("einst.wenigerVon", { was: beschriftung })}
         >
           {t("einst.weniger")}
@@ -90,6 +94,7 @@ export function Zahlenwahl({
           <input
             id={feldId}
             value={getippt}
+            disabled={gesperrt}
             onChange={(e) => setGetippt(e.target.value)}
             onBlur={uebernehmen}
             onKeyDown={(e) => {
@@ -103,17 +108,19 @@ export function Zahlenwahl({
             inputMode="numeric"
             enterKeyHint="done"
             autoComplete="off"
-            aria-describedby={`${feldId}-einheit`}
-            className="w-[5ch] bg-transparent py-2 text-center text-[1.5rem] font-bold outline-none"
+            aria-describedby={einheit ? `${feldId}-einheit` : undefined}
+            className={`${einheit ? "w-[5ch]" : "w-[3ch]"} bg-transparent py-2 text-center text-[1.5rem] font-bold outline-none`}
           />
-          <span id={`${feldId}-einheit`} className="text-[1.2rem] font-semibold">
-            {einheit}
-          </span>
+          {einheit ? (
+            <span id={`${feldId}-einheit`} className="text-[1.2rem] font-semibold">
+              {einheit}
+            </span>
+          ) : null}
         </div>
         <Knopf
           art="neben"
           onClick={() => onAendern(begrenzen(wert + stufe(wert)))}
-          disabled={wert >= max}
+          disabled={gesperrt || wert >= max}
           aria-label={t("einst.mehrVon", { was: beschriftung })}
         >
           {t("einst.mehr")}

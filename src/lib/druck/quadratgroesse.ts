@@ -1,43 +1,54 @@
 /**
- * Wie groß die Quadrate im Ausdruck werden.
+ * Wie viele Quadrate im Ausdruck nebeneinander auf ein Blatt kommen.
  * ---------------------------------------------------------------------------
  *
- * „normal" ist die Größe, die der Ausdruck schon immer hatte, und bleibt
- * voreingestellt. Die Wahl gilt für das Gerät und nicht für das einzelne
- * Muster: sie hängt an den Augen der Nutzerin, nicht am Bild.
+ * Anzahl und Größe sind dieselbe Einstellung: das Blatt ist immer gleich
+ * breit, also werden die Quadrate umso kleiner, je mehr nebeneinander stehen.
+ * Gespeichert wird die Anzahl, denn danach wird gezählt; die Knöpfe für die
+ * Größe stellen nur eine passende Anzahl ein.
+ *
+ * Die Wahl gilt für das Gerät und nicht für das einzelne Muster: sie hängt
+ * an den Augen der Nutzerin, nicht am Bild.
  */
 
 import type { Textschluessel } from "@/lib/sprache/texte";
 
-export type Quadratgroesse = "normal" | "gross" | "sehrGross";
+/** Voreingestellt: 46 Quadrate, jedes rund 3,9 mm groß. */
+export const QUADRATE_NORMAL = 46;
+/** Bei weniger Quadraten würden sie größer als `MAX_KAESTCHEN` in pdf.ts. */
+export const MIN_QUADRATE = 24;
+/** Kleiner als die voreingestellten 3,9 mm sollen die Quadrate nicht werden. */
+export const MAX_QUADRATE = QUADRATE_NORMAL;
 
-/** `punkte` ist die Kantenlänge im PDF (1 pt = 0,353 mm). */
-export const QUADRATGROESSEN: Array<{
-  wert: Quadratgroesse;
-  punkte: number;
-  titel: Textschluessel;
-}> = [
-  { wert: "normal", punkte: 11, titel: "druck.quadratNormal" },
-  { wert: "gross", punkte: 14, titel: "druck.quadratGross" },
-  { wert: "sehrGross", punkte: 17, titel: "druck.quadratSehrGross" },
+export const QUADRATGROESSEN: Array<{ quadrate: number; titel: Textschluessel }> = [
+  { quadrate: QUADRATE_NORMAL, titel: "druck.quadratNormal" },
+  { quadrate: 36, titel: "druck.quadratGross" },
+  { quadrate: 29, titel: "druck.quadratSehrGross" },
 ];
 
-const MERKER = "druck-quadratgroesse";
+const MERKER = "druck-quadrate-breite";
 
-export function quadratgroesseLaden(): Quadratgroesse {
+/** Unter diesem Namen stand früher nur die Größe. Die Wahl bleibt gültig. */
+const ALTER_MERKER = "druck-quadratgroesse";
+const ALTE_WERTE: Record<string, number> = { gross: 36, sehrGross: 29 };
+
+export function quadrateLaden(): number {
   try {
-    const gemerkt = localStorage.getItem(MERKER);
-    return QUADRATGROESSEN.find((g) => g.wert === gemerkt)?.wert ?? "normal";
+    const gemerkt = Number(localStorage.getItem(MERKER));
+    if (Number.isInteger(gemerkt) && gemerkt >= MIN_QUADRATE && gemerkt <= MAX_QUADRATE) {
+      return gemerkt;
+    }
+    return ALTE_WERTE[localStorage.getItem(ALTER_MERKER) ?? ""] ?? QUADRATE_NORMAL;
   } catch {
     // Auf dem Server gibt es keinen Speicher, im privaten Fenster ist er
     // manchmal gesperrt.
-    return "normal";
+    return QUADRATE_NORMAL;
   }
 }
 
-export function quadratgroesseMerken(groesse: Quadratgroesse): void {
+export function quadrateMerken(quadrate: number): void {
   try {
-    localStorage.setItem(MERKER, groesse);
+    localStorage.setItem(MERKER, String(quadrate));
   } catch {
     // Dann gilt die Wahl nur, bis die Seite verlassen wird.
   }

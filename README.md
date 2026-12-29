@@ -731,14 +731,16 @@ scripts                 Garnfarben ableiten, Katalog und Symbole erzeugen
 3. Das Muster in Farbe mit Symbolen, Blatt für Blatt
 
 Jeder Stich steht auf genau einem Blatt: die Blätter überlappen sich nicht,
-sondern stoßen Kante an Kante, und das Muster verteilt sich gleichmäßig
-darauf. Jede zehnte Rasterlinie ist dicker, und oben und links stehen die
+sondern stoßen Kante an Kante. Jedes Blatt wird voll, bevor das nächste
+anfängt; nur das letzte bekommt den Rest. Jede zehnte Rasterlinie ist dicker, und oben und links stehen die
 Reihen- und Spaltennummern. Die
 Zehnerlinien werden ab dem Ursprung des Musters gezählt, nicht ab dem
 Blattrand – sonst passten sie beim Zusammenlegen nicht zusammen.
 
-Wie groß die Quadrate werden, lässt sich auf der Druckseite in drei Stufen
-wählen: 3,9 mm (voreingestellt), 4,9 mm oder 6,0 mm. Passt das Muster auf ein
+Wie viele Quadrate nebeneinander auf ein Blatt kommen, lässt sich auf der
+Druckseite einstellen: 46 sind voreingestellt (3,9 mm je Quadrat), möglich
+sind 24 bis 46. Drei Knöpfe wählen die Größe direkt: 46, 36 oder 29 Quadrate,
+also 3,9 mm, 5,0 mm oder 6,2 mm. Passt das Muster auf ein
 Blatt, werden sie so groß wie möglich. Die Wahl merkt sich das Gerät
 (`src/lib/druck/quadratgroesse.ts`).
 
