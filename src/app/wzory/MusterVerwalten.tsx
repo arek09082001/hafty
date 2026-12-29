@@ -8,6 +8,7 @@ import { Seite } from "@/components/Seite";
 import { Knopf, KnopfLink } from "@/components/Knopf";
 import { Hinweis } from "@/components/Hinweis";
 import { Dialog } from "@/components/Dialog";
+import { Musterangaben, Musterbild, MusterLoeschen } from "@/components/Musterbild";
 import { Vergleich } from "@/components/Vergleich";
 import { useMeldungen } from "@/components/Meldungen";
 import {
@@ -23,9 +24,22 @@ import {
   motiveLaden,
   type Motiv,
 } from "@/lib/speicher/motive";
-import { zeitpunktText } from "@/lib/speicher/staende";
 import { useAbgleich } from "@/lib/ferne/AbgleichProvider";
 import { useSprache } from "@/lib/sprache/SprachProvider";
+import type { Textschluessel } from "@/lib/sprache/texte";
+
+type Filter = "alle" | "foto" | "kanwa" | "leer";
+
+const FILTER: Array<{
+  wert: Filter;
+  titel: Textschluessel;
+  passt: (p: Projektuebersicht) => boolean;
+}> = [
+  { wert: "alle", titel: "verwalten.filterAlle", passt: () => true },
+  { wert: "foto", titel: "verwalten.filterFoto", passt: (p) => p.ausFoto },
+  { wert: "kanwa", titel: "verwalten.filterKanwa", passt: (p) => !p.ausFoto },
+  { wert: "leer", titel: "verwalten.filterLeer", passt: (p) => p.aktuell?.leer === true },
+];
 
 /**
  * Die Verwaltung: alles, was gespeichert ist, an einer Stelle.
@@ -49,6 +63,7 @@ export function MusterVerwalten() {
   const [projekte, setProjekte] = useState<Projektuebersicht[] | null>(null);
   const [motive, setMotive] = useState<Motiv[] | null>(null);
   const [suche, setSuche] = useState("");
+  const [filterWahl, setFilterWahl] = useState<Filter>("alle");
   const [oeffnetGerade, setOeffnetGerade] = useState<string | null>(null);
   const [vergleich, setVergleich] = useState<string | null>(null);
   const [zumLoeschen, setZumLoeschen] = useState<Projektuebersicht | null>(null);
@@ -57,8 +72,6 @@ export function MusterVerwalten() {
   const [umbenennen, setUmbenennen] = useState<
     { art: "projekt"; id: string; name: string } | { art: "motiv"; motiv: Motiv; name: string } | null
   >(null);
-
-  const zeit = (iso: string) => zeitpunktText(iso, t);
 
   const neuLaden = useCallback(() => {
     // Ohne Obergrenze: das ist die vollständige Liste und nicht die Auswahl
@@ -77,12 +90,25 @@ export function MusterVerwalten() {
     // selbst in der Liste.
   }, [neuLaden, abgleich.zuletzt]);
 
+  /** Nur Knöpfe, hinter denen auch etwas steht. */
+  const filterknoepfe = useMemo(
+    () =>
+      FILTER.map((f) => ({ ...f, anzahl: (projekte ?? []).filter(f.passt).length })).filter(
+        (f) => f.wert === "alle" || f.anzahl > 0,
+      ),
+    [projekte],
+  );
+  // Ist das letzte Muster einer Gruppe gelöscht, fehlt ihr Knopf – dann
+  // stehen wieder alle da und nicht eine leere Liste.
+  const filter = filterknoepfe.find((f) => f.wert === filterWahl) ?? filterknoepfe[0];
+
   const gefunden = useMemo(() => {
     if (!projekte) return null;
     const text = suche.trim().toLocaleLowerCase();
-    if (text === "") return projekte;
-    return projekte.filter((p) => p.name.toLocaleLowerCase().includes(text));
-  }, [projekte, suche]);
+    return projekte.filter(
+      (p) => filter.passt(p) && (text === "" || p.name.toLocaleLowerCase().includes(text)),
+    );
+  }, [projekte, suche, filter]);
 
   async function oeffnen(projektId: string) {
     setOeffnetGerade(projektId);
@@ -181,6 +207,26 @@ export function MusterVerwalten() {
                 {t("verwalten.alleMuster", { anzahl: zahl(projekte?.length ?? 0) })}
               </h2>
 
+              {filterknoepfe.length > 1 ? (
+                <div role="group" aria-label={t("verwalten.filter")} className="flex flex-wrap gap-2">
+                  {filterknoepfe.map((f) => (
+                    <button
+                      key={f.wert}
+                      type="button"
+                      onClick={() => setFilterWahl(f.wert)}
+                      aria-pressed={f.wert === filter.wert}
+                      className={`min-h-[56px] rounded-xl border-2 px-5 text-[1.05rem] font-semibold ${
+                        f.wert === filter.wert
+                          ? "border-hauptaktion bg-gewaehlt hover:bg-gewaehlt-tief"
+                          : "border-linie bg-white hover:bg-hinweis"
+                      }`}
+                    >
+                      {t(f.titel)} ({zahl(f.anzahl)})
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
               {gefunden === null ? (
                 <p className="text-[1.05rem] text-gedaempft">{t("start.wirdGeholt")}</p>
               ) : gefunden.length === 0 ? (
@@ -188,40 +234,43 @@ export function MusterVerwalten() {
                   {suche === "" ? t("start.nochNichts") : t("verwalten.nichtsGefunden", { suche })}
                 </Hinweis>
               ) : (
-                <ul className="flex flex-col gap-3">
-                  {gefunden.map((projekt) => (
-                    <li
-                      key={projekt.id}
-                      className="flex flex-wrap items-center gap-4 rounded-xl border border-linie bg-white p-4"
-                    >
-                      {projekt.bildUrl ? (
-                        <Image
-                          src={projekt.bildUrl}
-                          alt=""
-                          width={90}
-                          height={90}
-                          unoptimized
-                          className="h-[90px] w-[90px] shrink-0 rounded-lg border border-linie bg-hinweis object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-[90px] w-[90px] shrink-0 items-center justify-center rounded-lg border border-linie bg-hinweis text-center text-[0.85rem] text-gedaempft">
-                          {t("start.ohneBild")}
-                        </span>
-                      )}
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-4">
+                  {gefunden.map((projekt) => {
+                    const name = projekt.name || t("start.ohneNamen");
+                    return (
+                      <li
+                        key={projekt.id}
+                        className="flex flex-col gap-3 rounded-xl border border-linie bg-white p-4"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => oeffnen(projekt.id)}
+                          disabled={oeffnetGerade !== null}
+                          aria-label={t("verwalten.bildOeffnen", { name })}
+                          className="relative h-[240px] w-full overflow-hidden rounded-lg border border-linie bg-hinweis hover:border-tinte disabled:opacity-60"
+                        >
+                          <Musterbild projekt={projekt} />
+                        </button>
 
-                      <div className="min-w-[14rem] flex-1">
-                        <p className="text-[1.15rem] font-bold">
-                          {projekt.name || t("start.ohneNamen")}
-                        </p>
-                        <p className="text-[1rem] text-gedaempft">{zeit(projekt.zuletztAm)}</p>
-                        <p className="text-[1rem] text-gedaempft">
-                          {projekt.staendeAnzahl === 1
-                            ? t("start.standEiner")
-                            : t("start.staende", { anzahl: zahl(projekt.staendeAnzahl) })}
-                        </p>
-                      </div>
+                        <div className="flex flex-1 flex-col gap-2">
+                          <p className="text-[1.15rem] leading-tight font-bold break-words">{name}</p>
+                          {projekt.inArbeit || projekt.aktuell?.leer ? (
+                            <p className="flex flex-wrap gap-2 text-[0.95rem] font-semibold">
+                              {projekt.inArbeit ? (
+                                <span className="rounded-lg bg-gewaehlt px-3 py-1 text-hauptaktion">
+                                  {t("verwalten.inArbeit")}
+                                </span>
+                              ) : null}
+                              {projekt.aktuell?.leer ? (
+                                <span className="rounded-lg border border-linie bg-hinweis px-3 py-1">
+                                  {t("verwalten.leer")}
+                                </span>
+                              ) : null}
+                            </p>
+                          ) : null}
+                          <Musterangaben projekt={projekt} />
+                        </div>
 
-                      <div className="flex flex-wrap gap-2">
                         <Knopf
                           art="haupt"
                           klein
@@ -232,31 +281,38 @@ export function MusterVerwalten() {
                             ? t("allgemein.wirdGeholt")
                             : t("start.oeffnen")}
                         </Knopf>
-                        <Knopf
-                          klein
-                          onClick={() =>
-                            setUmbenennen({
-                              art: "projekt",
-                              id: projekt.id,
-                              name: projekt.name,
-                            })
-                          }
-                        >
-                          {t("verwalten.umbenennen")}
-                        </Knopf>
-                        <Knopf
-                          klein
-                          onClick={() => setVergleich(projekt.id)}
-                          disabled={projekt.staendeAnzahl === 0}
-                        >
-                          {t("start.vergleichen")}
-                        </Knopf>
-                        <Knopf art="still" klein onClick={() => setZumLoeschen(projekt)}>
-                          {t("start.loeschen")}
-                        </Knopf>
-                      </div>
-                    </li>
-                  ))}
+                        <div className="grid grid-cols-2 gap-2">
+                          <Knopf
+                            klein
+                            onClick={() =>
+                              setUmbenennen({ art: "projekt", id: projekt.id, name: projekt.name })
+                            }
+                          >
+                            {t("verwalten.umbenennen")}
+                          </Knopf>
+                          <Knopf
+                            klein
+                            onClick={() => setVergleich(projekt.id)}
+                            disabled={projekt.staendeAnzahl === 0}
+                          >
+                            {t("start.vergleichen")}
+                          </Knopf>
+                        </div>
+                        {/* Abgesetzt und in Rot: Löschen soll niemand mit den
+                            anderen Knöpfen verwechseln. */}
+                        <div className="flex border-t border-linie pt-3">
+                          <Knopf
+                            art="gefahr"
+                            klein
+                            className="flex-1"
+                            onClick={() => setZumLoeschen(projekt)}
+                          >
+                            {t("start.loeschen")}
+                          </Knopf>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>
@@ -354,14 +410,9 @@ export function MusterVerwalten() {
         />
       </Dialog>
 
-      <Dialog
-        offen={zumLoeschen !== null}
-        titel={t("start.loeschenTitel", { name: zumLoeschen?.name || t("start.ohneNamen") })}
-        text={t("start.loeschenText")}
-        bestaetigenText={t("allgemein.jaLoeschen")}
-        bestaetigenArt="gefahr"
-        abbrechenText={t("allgemein.behalten")}
-        onBestaetigen={loeschen}
+      <MusterLoeschen
+        projekt={zumLoeschen}
+        onLoeschen={loeschen}
         onAbbrechen={() => setZumLoeschen(null)}
       />
 
@@ -374,7 +425,18 @@ export function MusterVerwalten() {
         abbrechenText={t("allgemein.behalten")}
         onBestaetigen={motivWirklichLoeschen}
         onAbbrechen={() => setMotivZumLoeschen(null)}
-      />
+      >
+        {motivZumLoeschen?.vorschauUrl ? (
+          <Image
+            src={motivZumLoeschen.vorschauUrl}
+            alt=""
+            width={240}
+            height={240}
+            unoptimized
+            className="raster h-[220px] w-full rounded-lg border border-linie bg-hinweis object-contain"
+          />
+        ) : null}
+      </Dialog>
     </>
   );
 }

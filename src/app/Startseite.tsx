@@ -8,7 +8,7 @@ import { Kopfzeile } from "@/components/Kopfzeile";
 import { Seite } from "@/components/Seite";
 import { Knopf, KnopfLink } from "@/components/Knopf";
 import { Hinweis } from "@/components/Hinweis";
-import { Dialog } from "@/components/Dialog";
+import { MusterLoeschen } from "@/components/Musterbild";
 import { useMeldungen } from "@/components/Meldungen";
 import { Vergleich } from "@/components/Vergleich";
 import { Sicherungszeichen } from "@/components/Sicherungszeichen";
@@ -145,6 +145,17 @@ export function Startseite() {
                           unoptimized
                           className="h-[110px] w-[110px] shrink-0 rounded-lg border border-linie bg-hinweis object-cover"
                         />
+                      ) : projekt.aktuell?.vorschauUrl ? (
+                        // Ohne Foto steht hier das Muster selbst, wie es
+                        // zuletzt aussah.
+                        <Image
+                          src={projekt.aktuell.vorschauUrl}
+                          alt=""
+                          width={120}
+                          height={120}
+                          unoptimized
+                          className="raster h-[110px] w-[110px] shrink-0 rounded-lg border border-linie bg-hinweis object-contain"
+                        />
                       ) : (
                         <span className="flex h-[110px] w-[110px] shrink-0 items-center justify-center rounded-lg border border-linie bg-hinweis text-[0.9rem] text-gedaempft">
                           {t("start.ohneBild")}
@@ -230,14 +241,9 @@ export function Startseite() {
         }}
       />
 
-      <Dialog
-        offen={zumLoeschen !== null}
-        titel={t("start.loeschenTitel", { name: zumLoeschen?.name || t("start.ohneNamen") })}
-        text={t("start.loeschenText")}
-        bestaetigenText={t("allgemein.jaLoeschen")}
-        bestaetigenArt="gefahr"
-        abbrechenText={t("allgemein.behalten")}
-        onBestaetigen={loeschen}
+      <MusterLoeschen
+        projekt={zumLoeschen}
+        onLoeschen={loeschen}
         onAbbrechen={() => setZumLoeschen(null)}
       />
     </>
