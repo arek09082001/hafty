@@ -13,8 +13,10 @@ import { cmText, sticheInCm } from "@/lib/muster/typen";
 import { freieFelder, paletteNachzaehlen } from "@/lib/muster/raster";
 import { Druckbereich } from "@/components/Druckbereich";
 import {
-  bereichMillimeter,
+  BLATT_BREITE,
+  BLATT_HOEHE,
   bereichPalette,
+  bereichsdruck,
   blaetterVon,
   blattanzahl,
   musterAlsPdf,
@@ -45,9 +47,6 @@ function ohneDateiendung(name: string): string {
 
 /** So viele Stiche kommen um ein Motiv herum mit – zum Anlegen am Stoff. */
 const MOTIV_RAND = 5;
-
-/** Darunter sind die Symbole in den Quadraten kaum noch zu lesen. */
-const LESBAR_MM = 2.5;
 
 export function MusterDrucken() {
   const { bereit, muster, raster, einstellungen, musterName, musterId, platzierungen } =
@@ -158,9 +157,9 @@ export function MusterDrucken() {
       },
     };
   });
-  const bereichMm = bereich
-    ? bereichMillimeter(muster.breite, muster.hoehe, quadrate, bereich)
-    : 0;
+  const bereichDruck = bereich
+    ? bereichsdruck(muster.breite, muster.hoehe, quadrate, bereich)
+    : { blaetter: [], mm: 0 };
   const blattGewaehlt = bereich
     ? alleBlaetter.find((b) => gleicherBereich(b, bereich))
     : undefined;
@@ -173,7 +172,9 @@ export function MusterDrucken() {
   const mitGarnliste = listenwunsch ?? neueFarben > 0;
 
   function bereichWaehlen(neu: Rechteck | null) {
-    setListenwunsch(null);
+    // Wer das Farbblatt verlangt hat, behält es beim Zurechtziehen. Ein „ohne"
+    // gilt dagegen nur für den Bereich, für den es gesagt wurde.
+    if (!neu || !listenwunsch) setListenwunsch(null);
     setBereich(neu);
     // Die fertige Datei zeigt noch das vorige.
     setDatei(null);
@@ -266,7 +267,13 @@ export function MusterDrucken() {
       <div className="flex h-full min-h-0 flex-col overflow-y-auto border-t border-linie lg:grid lg:grid-cols-[minmax(0,1fr)_440px] lg:overflow-hidden">
         <section className="flex min-h-0 shrink-0 flex-col lg:shrink">
           <p className="shrink-0 px-6 py-3 text-[1.05rem] font-semibold">
-            {t(bereich ? "druck.fragmentWaehlen" : "druck.soSiehtAus")}
+            {bereich
+              ? t("druck.fragmentWaehlen", {
+                  breite: String(bereich.x1 - bereich.x0),
+                  hoehe: String(bereich.y1 - bereich.y0),
+                  anzahl: zahl(bereichDruck.blaetter.length),
+                })
+              : t("druck.soSiehtAus")}
           </p>
           <div
             ref={flaeche}
@@ -288,6 +295,7 @@ export function MusterDrucken() {
                   hoehe={muster.hoehe}
                   zoom={zoom.zoom}
                   blaetter={alleBlaetter}
+                  teile={bereichDruck.blaetter}
                   bereich={bereich}
                   gesperrt={laeuft}
                   onWaehlen={bereichWaehlen}
@@ -337,11 +345,12 @@ export function MusterDrucken() {
                     </div>
                   </>
                 ) : null}
-                <p aria-live="polite" className="mt-3 text-[1.05rem]">
+                <p aria-live="polite" className="mt-3 min-h-[5.6rem] text-[1.05rem]">
                   {t("druck.fragmentErgebnis", {
                     breite: String(bereich.x1 - bereich.x0),
                     hoehe: String(bereich.y1 - bereich.y0),
-                    mm: bereichMm.toLocaleString(landeskennung, {
+                    anzahl: zahl(bereichDruck.blaetter.length),
+                    mm: bereichDruck.mm.toLocaleString(landeskennung, {
                       minimumFractionDigits: 1,
                       maximumFractionDigits: 1,
                     }),
@@ -355,11 +364,49 @@ export function MusterDrucken() {
                     })}
                   </p>
                 ) : null}
-                {bereichMm < LESBAR_MM ? (
-                  <div className="mt-3">
-                    <Hinweis>{t("druck.fragmentZuGross")}</Hinweis>
-                  </div>
-                ) : null}
+                <div className="mt-3">
+                  <Knopf
+                    art="neben"
+                    disabled={laeuft || bereichDruck.blaetter.length === 1}
+                    onClick={() => bereichWaehlen(aufEinBlatt(bereich))}
+                  >
+                    {t(
+                      bereichDruck.blaetter.length === 1
+                        ? "druck.fragmentPasst"
+                        : "druck.fragmentPassend",
+                    )}
+                  </Knopf>
+                  <p className="mt-2 text-[1rem] text-gedaempft">
+                    {t("druck.fragmentHoechstens", {
+                      breite: String(BLATT_BREITE),
+                      hoehe: String(BLATT_HOEHE),
+                    })}
+                  </p>
+                </div>
+                <div className="mt-6 flex flex-col gap-6">
+                  <Zahlenwahl
+                    beschriftung={t("druck.fragmentBreite")}
+                    wert={bereich.x1 - bereich.x0}
+                    min={1}
+                    max={muster.breite}
+                    gesperrt={laeuft}
+                    onAendern={(neu) => {
+                      const x0 = Math.min(bereich.x0, muster.breite - neu);
+                      bereichWaehlen({ ...bereich, x0, x1: x0 + neu });
+                    }}
+                  />
+                  <Zahlenwahl
+                    beschriftung={t("druck.fragmentHoehe")}
+                    wert={bereich.y1 - bereich.y0}
+                    min={1}
+                    max={muster.hoehe}
+                    gesperrt={laeuft}
+                    onAendern={(neu) => {
+                      const y0 = Math.min(bereich.y0, muster.hoehe - neu);
+                      bereichWaehlen({ ...bereich, y0, y1: y0 + neu });
+                    }}
+                  />
+                </div>
               </Abschnitt>
 
               <Abschnitt>
@@ -551,6 +598,15 @@ export function MusterDrucken() {
 
 function gleicherBereich(a: Rechteck, b: Rechteck): boolean {
   return a.x0 === b.x0 && a.y0 === b.y0 && a.x1 === b.x1 && a.y1 === b.y1;
+}
+
+/** Um seine Mitte so weit verkleinert, dass alles auf ein Blatt passt. */
+function aufEinBlatt(r: Rechteck): Rechteck {
+  const breite = Math.min(BLATT_BREITE, r.x1 - r.x0);
+  const hoehe = Math.min(BLATT_HOEHE, r.y1 - r.y0);
+  const x0 = r.x0 + Math.floor((r.x1 - r.x0 - breite) / 2);
+  const y0 = r.y0 + Math.floor((r.y1 - r.y0 - hoehe) / 2);
+  return { x0, y0, x1: x0 + breite, y1: y0 + hoehe };
 }
 
 function ohneNummer({ x0, y0, x1, y1 }: Rechteck): Rechteck {

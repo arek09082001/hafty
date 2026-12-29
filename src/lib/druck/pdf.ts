@@ -31,6 +31,7 @@ import { garnname } from "@/lib/farbe/farbwort";
 import { cmText, sticheInCm, type PalettenEintrag } from "@/lib/muster/typen";
 import { freieFelder, paletteNachzaehlen } from "@/lib/muster/raster";
 import { garnlaengeMeter, meterText } from "./garnverbrauch";
+import { MAX_QUADRATE } from "./quadratgroesse";
 import type { Textschluessel } from "@/lib/sprache/texte";
 
 /** A4 hochkant in Punkten. */
@@ -74,7 +75,7 @@ export type Druckauftrag = {
   /** Wie viele Quadrate nebeneinander auf ein Blatt kommen. */
   quadrate: number;
   /**
-   * Nur dieser Bereich, auf einer einzigen Seite. Ohne Angabe kommt das ganze
+   * Nur dieser Bereich, möglichst auf einer einzigen Seite. Ohne Angabe kommt das ganze
    * Muster mit Vorschau und Garnliste.
    */
   bereich?: Rechteck;
@@ -134,24 +135,36 @@ function blattplan(breite: number, hoehe: number, quadrate: number): Blattplan {
   return { kaestchen, blaetterWaagerecht, blaetterSenkrecht, blaetter };
 }
 
+/** So viele Quadrate passen höchstens auf ein Blatt: 46 × 63. */
+export const BLATT_BREITE = MAX_QUADRATE;
+export const BLATT_HOEHE = Math.floor(NUTZBAR_HOEHE / (NUTZBAR_BREITE / BLATT_BREITE));
+
 /**
- * Ein Bereich auf genau einer Seite.
+ * Ein einzelner Bereich auf Blätter verteilt.
  *
  * Ist er eines der Blätter des ganzen Ausdrucks, bleibt alles wie dort – die
  * Quadratgröße und die Blattnummer –, damit sich ein einzelnes Blatt gegen
- * das alte austauschen lässt. Jeder andere Bereich füllt die Seite.
+ * das alte austauschen lässt. Jeder andere Bereich füllt die Seite. Mehr als
+ * 46 × 63 Quadrate kommen aber nie auf ein Blatt: lieber ein Blatt mehr als
+ * Quadrate, die niemand mehr lesen kann.
  */
-function bereichsplan(plan: Blattplan, r: Rechteck): { kaestchen: number; blatt: Blatt | null } {
+function bereichsplan(
+  plan: Blattplan,
+  r: Rechteck,
+): { kaestchen: number; blaetter: Rechteck[]; blatt: Blatt | null } {
   const blatt = plan.blaetter.find(
     (b) => b.x0 === r.x0 && b.y0 === r.y0 && b.x1 === r.x1 && b.y1 === r.y1,
   );
-  if (blatt) return { kaestchen: plan.kaestchen, blatt };
+  if (blatt) return { kaestchen: plan.kaestchen, blaetter: [blatt], blatt };
+  const eigener = blattplan(r.x1 - r.x0, r.y1 - r.y0, BLATT_BREITE);
   return {
-    kaestchen: Math.min(
-      MAX_KAESTCHEN,
-      NUTZBAR_BREITE / (r.x1 - r.x0),
-      NUTZBAR_HOEHE / (r.y1 - r.y0),
-    ),
+    kaestchen: eigener.kaestchen,
+    blaetter: eigener.blaetter.map((b) => ({
+      x0: r.x0 + b.x0,
+      y0: r.y0 + b.y0,
+      x1: r.x0 + b.x1,
+      y1: r.y0 + b.y1,
+    })),
     blatt: null,
   };
 }
@@ -703,9 +716,22 @@ export async function musterAlsPdf(auftrag: Druckauftrag): Promise<Blob> {
 
   if (auftrag.bereich) {
     const { bereich } = auftrag;
-    const { kaestchen, blatt } = bereichsplan(plan, bereich);
-    melden("arbeit.blattZeichnen", 0.3, { nummer: "1", gesamt: "1" });
-    rasterSeite(bereich, kaestchen, blatt ? fussVon(blatt) : auftrag.t("pdf.fragmentFuss"));
+    const { kaestchen, blaetter, blatt } = bereichsplan(plan, bereich);
+    const gesamt = String(blaetter.length);
+    for (const [i, teil] of blaetter.entries()) {
+      const nummer = String(i + 1);
+      melden("arbeit.blattZeichnen", 0.2 + (i / blaetter.length) * 0.6, { nummer, gesamt });
+      rasterSeite(
+        teil,
+        kaestchen,
+        blatt
+          ? fussVon(blatt)
+          : blaetter.length > 1
+            ? auftrag.t("pdf.fragmentFussTeil", { nummer, gesamt })
+            : auftrag.t("pdf.fragmentFuss"),
+      );
+      await new Promise((auf) => setTimeout(auf, 0));
+    }
     if (auftrag.mitGarnliste) {
       melden("arbeit.garnlisteSchreiben", 0.8);
       const palette = bereichPalette(auftrag.palette, auftrag.raster, auftrag.breite, bereich);
@@ -762,14 +788,15 @@ export function blaetterVon(breite: number, hoehe: number, quadrate: number): Bl
   return blattplan(breite, hoehe, quadrate).blaetter;
 }
 
-/** Wie groß ein Quadrat wird, wenn nur dieser Bereich gedruckt wird. */
-export function bereichMillimeter(
+/** Wie ein einzelner Bereich gedruckt wird: die Blätter und die Quadratgröße. */
+export function bereichsdruck(
   breite: number,
   hoehe: number,
   quadrate: number,
   bereich: Rechteck,
-): number {
-  return bereichsplan(blattplan(breite, hoehe, quadrate), bereich).kaestchen * (25.4 / 72);
+): { blaetter: Rechteck[]; mm: number } {
+  const plan = bereichsplan(blattplan(breite, hoehe, quadrate), bereich);
+  return { blaetter: plan.blaetter, mm: plan.kaestchen * (25.4 / 72) };
 }
 
 /** Die Garne, die in einem Bereich vorkommen, mit den Stichen darin. */
