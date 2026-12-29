@@ -613,6 +613,10 @@ export const TEXTE = {
   "editor.motivTippHinweis":
     "Wstawione motywy zostają całością: proszę dotknąć motywu narzędziem „Motyw” albo „Przesuń”, żeby go zmienić. Narzędziem „Motyw” można go też od razu przeciągnąć.",
   "schrittname.stueckAufgenommen": "Podniesiony motyw",
+  "editor.motivNachVorn": "Przenieś na wierzch",
+  "editor.motivSchonVorn": "Motyw jest już na wierzchu",
+  "editor.motivNachVornFertig": "Motyw leży teraz na wierzchu.",
+  "schrittname.motivNachVorn": "Motyw na wierzch",
   "schrittname.motivWeggenommen": "Zdjęty motyw",
 
   "editor.ohneFotoTitel": "Wzór bez zdjęcia",

@@ -132,18 +132,108 @@ function feldGehoert(p: Platzierung, bearbeitung: Int16Array, feld: number): boo
   return false;
 }
 
-/** Ist das Stück noch vollständig so da, wie es abgelegt wurde? */
-export function unberuehrt(p: Platzierung, bearbeitung: Int16Array): boolean {
-  return eigeneAnzahl(p, bearbeitung) === p.indizes.length;
+/**
+ * Wem gehört welches Feld einer Platzierung?
+ *
+ * Ein Feld ist `EIGEN`, wenn dort noch steht, was das Stück hingelegt hat,
+ * und kein später eingesetztes dasselbe Feld beansprucht. Der Blick auf die
+ * oberen Stücke ist nötig, weil zwei Kopien derselben Blume gleiche Farben
+ * haben: am Wert allein ist nicht zu sehen, welche von beiden dort liegt.
+ * `VERDECKT` heißt, ein anderes Motiv liegt darüber, `UEBERMALT`, die
+ * Nutzerin hat dort selbst etwas geändert.
+ */
+const UEBERMALT = 0;
+const EIGEN = 1;
+const VERDECKT = 2;
+
+function feldlage(p: Platzierung, liste: Platzierung[], bearbeitung: Int16Array): Uint8Array {
+  const darueber = new Set<number>();
+  for (const q of liste.slice(liste.findIndex((q) => q.id === p.id) + 1)) {
+    for (let i = 0; i < q.indizes.length; i++) {
+      if (bearbeitung[q.indizes[i]] === q.neu[i]) darueber.add(q.indizes[i]);
+    }
+  }
+  return Uint8Array.from(p.indizes, (feld, i) =>
+    darueber.has(feld) ? VERDECKT : bearbeitung[feld] === p.neu[i] ? EIGEN : UEBERMALT,
+  );
 }
 
-/** Wie viele Felder einer Platzierung heute noch ihr gehören. */
-export function eigeneAnzahl(p: Platzierung, bearbeitung: Int16Array): number {
-  let anzahl = 0;
-  for (let i = 0; i < p.indizes.length; i++) {
-    if (bearbeitung[p.indizes[i]] === p.neu[i]) anzahl++;
-  }
-  return anzahl;
+/**
+ * Hat die Nutzerin am Stück selbst nichts geändert? Ein anderes Motiv darf
+ * darüberliegen: das Stück darunter ist deswegen nicht kaputt.
+ */
+export function unberuehrt(
+  p: Platzierung,
+  liste: Platzierung[],
+  bearbeitung: Int16Array,
+): boolean {
+  return !feldlage(p, liste, bearbeitung).includes(UEBERMALT);
+}
+
+/** Liegt ein anderes Motiv sichtbar über diesem? */
+export function istVerdeckt(
+  p: Platzierung,
+  liste: Platzierung[],
+  bearbeitung: Int16Array,
+): boolean {
+  return feldlage(p, liste, bearbeitung).some(
+    (lage, i) => lage === VERDECKT && bearbeitung[p.indizes[i]] !== p.neu[i],
+  );
+}
+
+/**
+ * Eine Platzierung aus dem Stapel nehmen.
+ *
+ * Jedes Stück merkt sich, was **unter** ihm lag. Verschwindet das untere von
+ * zweien, muss das obere stattdessen kennen, was unter jenem lag – sonst
+ * käme beim Wegnehmen des oberen ein Rest des längst verschobenen zum
+ * Vorschein.
+ */
+export function ausStapelNehmen(liste: Platzierung[], p: Platzierung): Platzierung[] {
+  const stelle = liste.findIndex((q) => q.id === p.id);
+  if (stelle < 0) return liste;
+  const offen = new Map<number, number>();
+  p.indizes.forEach((feld, i) => offen.set(feld, i));
+
+  return liste.flatMap((q, n) => {
+    if (n === stelle) return [];
+    if (n < stelle) return [q];
+    let alt: Int16Array | null = null;
+    for (let i = 0; i < q.indizes.length; i++) {
+      const j = offen.get(q.indizes[i]);
+      if (j === undefined) continue;
+      // Nur das nächste Stück darüber liegt unmittelbar auf diesem.
+      offen.delete(q.indizes[i]);
+      if (q.alt[i] !== p.neu[j]) continue;
+      alt ??= Int16Array.from(q.alt);
+      alt[i] = p.alt[j];
+    }
+    return [alt ? { ...q, alt } : q];
+  });
+}
+
+/**
+ * Ein Motiv in den Vordergrund holen.
+ *
+ * Zurück kommt es nur dort, wo ein anderes **Motiv** es verdeckt. Was die
+ * Nutzerin von Hand darübergemalt hat, bleibt stehen.
+ */
+export function nachVorn(
+  p: Platzierung,
+  liste: Platzierung[],
+  bearbeitung: Int16Array,
+): { indizes: number[]; werte: number[]; liste: Platzierung[] } {
+  const lage = feldlage(p, liste, bearbeitung);
+  const alt = Int16Array.from(p.alt);
+  const indizes: number[] = [];
+  const werte: number[] = [];
+  lage.forEach((l, i) => {
+    if (l !== VERDECKT) return;
+    alt[i] = bearbeitung[p.indizes[i]];
+    indizes.push(p.indizes[i]);
+    werte.push(p.neu[i]);
+  });
+  return { indizes, werte, liste: [...ausStapelNehmen(liste, p), { ...p, alt }] };
 }
 
 /**
@@ -172,6 +262,7 @@ export function platzierungBeiFeld(
  */
 export function platzierungAlsAusschnitt(
   p: Platzierung,
+  liste: Platzierung[],
   raster: Uint16Array,
   bearbeitung: Int16Array,
   breite: number,
@@ -184,10 +275,11 @@ export function platzierungAlsAusschnitt(
   const daten = new Uint16Array(w * h).fill(LEER);
   const maske = new Uint8Array(w * h);
   let felder = 0;
+  const lage = feldlage(p, liste, bearbeitung);
 
   for (let i = 0; i < p.indizes.length; i++) {
     const feld = p.indizes[i];
-    if (bearbeitung[feld] !== p.neu[i]) continue;
+    if (lage[i] !== EIGEN) continue;
     const x = (feld % breite) - p.x0;
     const y = ((feld / breite) | 0) - p.y0;
     if (x < 0 || y < 0 || x >= w || y >= h) continue;
@@ -207,13 +299,15 @@ export function platzierungAlsAusschnitt(
  */
 export function platzierungAufheben(
   p: Platzierung,
+  liste: Platzierung[],
   bearbeitung: Int16Array,
 ): { indizes: number[]; werte: number[] } {
+  const lage = feldlage(p, liste, bearbeitung);
   const indizes: number[] = [];
   const werte: number[] = [];
   for (let i = 0; i < p.indizes.length; i++) {
     const feld = p.indizes[i];
-    if (bearbeitung[feld] !== p.neu[i]) continue;
+    if (lage[i] !== EIGEN) continue;
     indizes.push(feld);
     werte.push(p.alt[i]);
   }
@@ -226,13 +320,14 @@ export function platzierungAufheben(
  */
 export function platzierungMaske(
   p: Platzierung,
+  liste: Platzierung[],
   bearbeitung: Int16Array,
   felder: number,
 ): Uint8Array {
+  const lage = feldlage(p, liste, bearbeitung);
   const maske = new Uint8Array(felder);
   for (let i = 0; i < p.indizes.length; i++) {
-    const feld = p.indizes[i];
-    if (bearbeitung[feld] === p.neu[i]) maske[feld] = 1;
+    if (lage[i] === EIGEN) maske[p.indizes[i]] = 1;
   }
   return maske;
 }

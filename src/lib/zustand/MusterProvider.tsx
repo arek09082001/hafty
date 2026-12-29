@@ -48,14 +48,16 @@ export type Schritt = {
   alt: Int16Array;
   neu: Int16Array;
   /**
-   * Mit diesem Schritt kam ein Stück herein – oder wurde eines aufgenommen.
+   * Die Liste der eingesetzten Motive vor und nach diesem Schritt – nur
+   * gesetzt, wenn er daran etwas geändert hat. Die Stücke selbst werden nie
+   * verändert, deshalb kostet das Aufheben beider Listen fast nichts.
    *
    * Damit läuft die Liste der eingesetzten Motive mit dem Rückgängigmachen
    * mit: wer das Einsetzen zurücknimmt, hat danach auch kein eingesetztes
    * Motiv mehr, und wer es wiederholt, bekommt es zurück.
    */
-  platzierungAn?: Platzierung;
-  platzierungAb?: Platzierung;
+  motiveVorher?: Platzierung[];
+  motiveNachher?: Platzierung[];
 };
 
 /** Gefordert sind mindestens 50 Schritte; wir halten deutlich mehr vor. */
@@ -134,8 +136,8 @@ type Aktion =
       titel: Textschluessel;
       indizes: number[];
       werte: number[];
-      platzierungAn?: Platzierung;
-      platzierungAb?: Platzierung;
+      /** Die neue Liste der eingesetzten Motive, falls sie sich ändert. */
+      platzierungen?: Platzierung[];
     }
   | { art: "bearbeitungErsetzen"; titel: Textschluessel; neue: Int16Array }
   | { art: "paletteErsetzen"; palette: PalettenEintrag[] }
@@ -151,28 +153,6 @@ function schrittAnwenden(muster: Muster, indizes: Int32Array, werte: Int16Array)
     bearbeitung,
     kennzahlen: kennzahlenBerechnen(zusammenfuehren(muster.basis, bearbeitung), muster.breite),
   };
-}
-
-/**
- * Die Liste der eingesetzten Motive einem Schritt nachführen.
- *
- * Vorwärts (ausführen, wiederholen) kommt hinzu, was der Schritt hereingelegt
- * hat, und fällt weg, was er aufgenommen hat. Rückwärts (rückgängig) genau
- * andersherum. So kann die Liste nicht auseinanderlaufen: sie hängt an
- * denselben Schritten wie das Muster selbst.
- */
-function platzierungenNach(
-  liste: Platzierung[],
-  schritt: Schritt,
-  richtung: "vorwaerts" | "rueckwaerts",
-): Platzierung[] {
-  const dazu = richtung === "vorwaerts" ? schritt.platzierungAn : schritt.platzierungAb;
-  const weg = richtung === "vorwaerts" ? schritt.platzierungAb : schritt.platzierungAn;
-  if (!dazu && !weg) return liste;
-  let neu = liste;
-  if (weg) neu = neu.filter((p) => p.id !== weg.id);
-  if (dazu && !neu.some((p) => p.id === dazu.id)) neu = [...neu, dazu];
-  return neu;
 }
 
 function aufStapel(stapel: Schritt[], schritt: Schritt): Schritt[] {
@@ -288,15 +268,16 @@ function reduzieren(zustand: Zustand, aktion: Aktion): Zustand {
         indizes: Int32Array.from(indizes),
         alt: Int16Array.from(alt),
         neu: Int16Array.from(neu),
-        platzierungAn: aktion.platzierungAn,
-        platzierungAb: aktion.platzierungAb,
+        ...(aktion.platzierungen
+          ? { motiveVorher: zustand.platzierungen, motiveNachher: aktion.platzierungen }
+          : {}),
       };
 
       return {
         muster: schrittAnwenden(muster, schritt.indizes, schritt.neu),
         rueckgaengigStapel: aufStapel(zustand.rueckgaengigStapel, schritt),
         wiederholenStapel: [],
-        platzierungen: platzierungenNach(zustand.platzierungen, schritt, "vorwaerts"),
+        platzierungen: schritt.motiveNachher ?? zustand.platzierungen,
       };
     }
 
@@ -338,7 +319,7 @@ function reduzieren(zustand: Zustand, aktion: Aktion): Zustand {
         muster: schrittAnwenden(muster, schritt.indizes, schritt.alt),
         rueckgaengigStapel: zustand.rueckgaengigStapel.slice(0, -1),
         wiederholenStapel: aufStapel(zustand.wiederholenStapel, schritt),
-        platzierungen: platzierungenNach(zustand.platzierungen, schritt, "rueckwaerts"),
+        platzierungen: schritt.motiveVorher ?? zustand.platzierungen,
       };
     }
 
@@ -350,7 +331,7 @@ function reduzieren(zustand: Zustand, aktion: Aktion): Zustand {
         muster: schrittAnwenden(muster, schritt.indizes, schritt.neu),
         rueckgaengigStapel: aufStapel(zustand.rueckgaengigStapel, schritt),
         wiederholenStapel: zustand.wiederholenStapel.slice(0, -1),
-        platzierungen: platzierungenNach(zustand.platzierungen, schritt, "vorwaerts"),
+        platzierungen: schritt.motiveNachher ?? zustand.platzierungen,
       };
     }
   }
@@ -411,15 +392,15 @@ type MusterKontext = {
   /** Die Farbzahl neu wählen, ohne das Bild noch einmal zu lesen. */
 
   /**
-   * Felder ändern. Kam damit ein Stück herein (oder wurde eines aufgenommen),
-   * läuft das in `platzierung` mit – so hängt die Liste der eingesetzten
-   * Motive an denselben Schritten wie das Muster selbst.
+   * Felder ändern. Ändert sich damit auch die Liste der eingesetzten Motive,
+   * kommt die neue in `platzierungen` mit – so hängt sie an denselben
+   * Schritten wie das Muster selbst.
    */
   felderAendern: (
     titel: Textschluessel,
     indizes: number[],
     werte: number[],
-    platzierung?: { an?: Platzierung; ab?: Platzierung },
+    platzierungen?: Platzierung[],
   ) => void;
   bearbeitungErsetzen: (titel: Textschluessel, neue: Int16Array) => void;
   paletteErsetzen: (palette: PalettenEintrag[]) => void;
@@ -1304,14 +1285,13 @@ export function MusterProvider({ children }: { children: ReactNode }) {
       fehlerSetzen: setFehler,
       erzeugen,
       glaettungSetzen,
-      felderAendern: (titel, indizes, werte, platzierung) =>
+      felderAendern: (titel, indizes, werte, neueMotive) =>
         ausloesen({
           art: "felderAendern",
           titel,
           indizes,
           werte,
-          platzierungAn: platzierung?.an,
-          platzierungAb: platzierung?.ab,
+          platzierungen: neueMotive,
         }),
       bearbeitungErsetzen: (titel, neue) =>
         ausloesen({ art: "bearbeitungErsetzen", titel, neue }),

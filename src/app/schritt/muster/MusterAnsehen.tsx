@@ -56,6 +56,9 @@ import {
 } from "@/lib/muster/raster";
 import { ausschnittUebernehmen, farbeAnhaengen } from "@/lib/muster/palette";
 import {
+  ausStapelNehmen,
+  istVerdeckt,
+  nachVorn,
   platzierungAlsAusschnitt,
   platzierungAnlegen,
   platzierungAufheben,
@@ -518,13 +521,13 @@ export function MusterAnsehen() {
       setGewaehltePlatzierung(p.id);
       setAuswahl(
         auswahlAusMaske(
-          platzierungMaske(p, muster.bearbeitung, muster.breite * muster.hoehe),
+          platzierungMaske(p, platzierungen, muster.bearbeitung, muster.breite * muster.hoehe),
           muster.breite,
         ),
       );
       tippsVergessen();
     },
-    [muster, tippsVergessen],
+    [muster, platzierungen, tippsVergessen],
   );
 
   /**
@@ -537,16 +540,24 @@ export function MusterAnsehen() {
    *
    * Ist das Motiv unberührt, wird seine **Vorlage** wieder aufgenommen und
    * nicht das, was auf dem Muster steht: nur so bleibt es beim Vergrößern und
-   * Drehen so scharf wie beim ersten Mal.
+   * Drehen so scharf wie beim ersten Mal. Das gilt auch, wenn ein anderes
+   * Motiv darüberliegt – der verdeckte Teil ginge sonst verloren.
    */
   const platzierungAufnehmen = useCallback(
     (p: Platzierung, umX = 0, umY = 0): { x: number; y: number } | null => {
       if (!muster || !raster) return null;
 
-      const vorlage = unberuehrt(p, muster.bearbeitung) ? p.quelle : null;
+      const vorlage = unberuehrt(p, platzierungen, muster.bearbeitung) ? p.quelle : null;
       const stueck =
         vorlage ??
-        platzierungAlsAusschnitt(p, raster, muster.bearbeitung, muster.breite, muster.palette);
+        platzierungAlsAusschnitt(
+          p,
+          platzierungen,
+          raster,
+          muster.bearbeitung,
+          muster.breite,
+          muster.palette,
+        );
       if (!stueck) {
         melden(t("editor.motivWegGemalt"), "fehler");
         return null;
@@ -574,7 +585,7 @@ export function MusterAnsehen() {
       melden(t("editor.einsetzenMeldung"));
       return { x, y };
     },
-    [muster, raster, melden, t, tippsVergessen],
+    [muster, raster, platzierungen, melden, t, tippsVergessen],
   );
 
   // ---------------------------------------------------------------------
@@ -809,7 +820,11 @@ export function MusterAnsehen() {
     if (!raster || !muster) return raster;
     if (aufgenommen) {
       const kopie = Uint16Array.from(raster);
-      const { indizes, werte } = platzierungAufheben(aufgenommen, muster.bearbeitung);
+      const { indizes, werte } = platzierungAufheben(
+        aufgenommen,
+        platzierungen,
+        muster.bearbeitung,
+      );
       indizes.forEach((feld, i) => {
         kopie[feld] = werte[i] >= 0 ? werte[i] : muster.basis[feld];
       });
@@ -819,7 +834,7 @@ export function MusterAnsehen() {
     const kopie = Uint16Array.from(raster);
     for (const [feld, wert] of malSpur) kopie[feld] = wert;
     return kopie;
-  }, [raster, malSpur, muster, aufgenommen]);
+  }, [raster, malSpur, muster, aufgenommen, platzierungen]);
 
   /**
    * Die Garnliste, wie sie angezeigt wird: nur Farben, die auch vorkommen.
@@ -918,7 +933,9 @@ export function MusterAnsehen() {
      * von seiner alten Stelle weg. Ein „Rückgängig" bringt es dorthin zurück.
      */
     const alt = vorschau.aufgenommen;
-    const weg = alt ? platzierungAufheben(alt, muster.bearbeitung) : { indizes: [], werte: [] };
+    const weg = alt
+      ? platzierungAufheben(alt, platzierungen, muster.bearbeitung)
+      : { indizes: [], werte: [] };
     const danach = new Map<number, number>(weg.indizes.map((feld, i) => [feld, weg.werte[i]]));
     const vorher = indizes.map((feld) => danach.get(feld) ?? muster.bearbeitung[feld]);
     indizes.forEach((feld, i) => danach.set(feld, werte[i]));
@@ -948,10 +965,10 @@ export function MusterAnsehen() {
     // das Motiv bleibt das, das es war.
     const geaendert = [...danach].some(([feld, wert]) => muster.bearbeitung[feld] !== wert);
     if (geaendert) {
-      felderAendern("schrittname.stueckEingesetzt", [...danach.keys()], [...danach.values()], {
-        an: platzierung,
-        ab: alt ?? undefined,
-      });
+      felderAendern("schrittname.stueckEingesetzt", [...danach.keys()], [...danach.values()], [
+        ...(alt ? ausStapelNehmen(platzierungen, alt) : platzierungen),
+        platzierung,
+      ]);
     }
     setGewaehltePlatzierung(geaendert || !alt ? platzierung.id : alt.id);
 
@@ -1020,13 +1037,44 @@ export function MusterAnsehen() {
     );
   };
 
+  /** Liegt über dem angefassten Motiv ein anderes? */
+  const motivVerdeckt = useMemo(
+    () =>
+      platzierungJetzt !== null &&
+      muster !== null &&
+      istVerdeckt(platzierungJetzt, platzierungen, muster.bearbeitung),
+    [platzierungJetzt, platzierungen, muster],
+  );
+
+  /** Das angefasste Motiv über alle anderen legen. */
+  const platzierungNachVorn = () => {
+    if (!muster || !platzierungJetzt) return;
+    const { indizes, werte, liste } = nachVorn(
+      platzierungJetzt,
+      platzierungen,
+      muster.bearbeitung,
+    );
+    felderAendern("schrittname.motivNachVorn", indizes, werte, liste);
+    // Die Umrandung zeigt danach das ganze Motiv und nicht nur den Teil, der
+    // vorher herausschaute.
+    const bearbeitung = Int16Array.from(muster.bearbeitung);
+    indizes.forEach((feld, i) => (bearbeitung[feld] = werte[i]));
+    setAuswahl(
+      auswahlAusMaske(
+        platzierungMaske(liste[liste.length - 1], liste, bearbeitung, bearbeitung.length),
+        muster.breite,
+      ),
+    );
+    melden(t("editor.motivNachVornFertig"), "erfolg");
+  };
+
   /** Ein eingesetztes Motiv wieder wegnehmen – darunter kommt das Alte zurück. */
   const platzierungEntfernen = () => {
     if (!muster || !platzierungJetzt) return;
     const p = platzierungJetzt;
-    const { indizes, werte } = platzierungAufheben(p, muster.bearbeitung);
+    const { indizes, werte } = platzierungAufheben(p, platzierungen, muster.bearbeitung);
     if (indizes.length === 0) return;
-    felderAendern("schrittname.motivWeggenommen", indizes, werte, { ab: p });
+    felderAendern("schrittname.motivWeggenommen", indizes, werte, ausStapelNehmen(platzierungen, p));
     setGewaehltePlatzierung(null);
     setAuswahl(null);
     tippsVergessen();
@@ -1751,6 +1799,19 @@ export function MusterAnsehen() {
                       </Knopf>
                       <Knopf art="neben" klein onClick={platzierungEntfernen}>
                         {t("editor.motivWegnehmen")}
+                      </Knopf>
+                      {/* Der Knopf steht immer da und sagt selbst, warum er
+                          gerade nichts zu tun hat. */}
+                      <Knopf
+                        art="neben"
+                        klein
+                        className="col-span-2"
+                        onClick={platzierungNachVorn}
+                        disabled={!motivVerdeckt}
+                      >
+                        {motivVerdeckt
+                          ? t("editor.motivNachVorn")
+                          : t("editor.motivSchonVorn")}
                       </Knopf>
                     </div>
                   </Abschnitt>

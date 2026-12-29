@@ -668,6 +668,9 @@ Das Muster merkt sich, wo ein Stück eingesetzt wurde
 Verschieben, Vergrößern, Drehen und Wegnehmen. Mit „Motyw" lässt es sich auch
 gleich ziehen. Darunter kommt zum Vorschein, was vorher dort war.
 
+Liegen Motive übereinander, holt „Przenieś na wierzch" das angefasste nach
+vorn. Von Hand Darübergemaltes bleibt dabei stehen.
+
 Das hält über den Detailregler, eine geänderte Farbzahl, gespeicherte Stände
 und die Sicherung im Internet hinweg (dort als `<stand>.motive.gz` neben dem
 Raster). Nur wenn das Raster selbst ein anderes wird – neue Größe, anderes
