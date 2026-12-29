@@ -269,6 +269,11 @@ export function MusterAnsehen() {
   const spur = useRef<Array<{ x: number; y: number }>>([]);
   const rechteckStart = useRef<{ x: number; y: number } | null>(null);
   const schiebeGriff = useRef<{ dx: number; dy: number } | null>(null);
+  /**
+   * Auf welchem eingesetzten Motiv der laufende Zug angefangen hat. Bleibt es
+   * beim Tipp, ist das Motiv nur angefasst; wird gezogen, kommt es mit.
+   */
+  const ziehKandidat = useRef<{ platzierung: Platzierung; x: number; y: number } | null>(null);
 
   /**
    * Der gerade gezogene Pinselstrich, bevor er festgeschrieben wird. Er
@@ -503,6 +508,75 @@ export function MusterAnsehen() {
     [vorschauBasis, vorschauStufe],
   );
 
+  /**
+   * Ein eingesetztes Motiv anfassen: es wird umrandet, und rechts steht, was
+   * sich damit tun lässt.
+   */
+  const platzierungAnfassen = useCallback(
+    (p: Platzierung) => {
+      if (!muster) return;
+      setGewaehltePlatzierung(p.id);
+      setAuswahl(
+        auswahlAusMaske(
+          platzierungMaske(p, muster.bearbeitung, muster.breite * muster.hoehe),
+          muster.breite,
+        ),
+      );
+      tippsVergessen();
+    },
+    [muster, tippsVergessen],
+  );
+
+  /**
+   * Ein eingesetztes Motiv wieder aufnehmen – auf Wunsch gleich um ein paar
+   * Felder versetzt, wenn es mit demselben Zug schon gezogen wird.
+   *
+   * Zurückgegeben wird nur, was dem Motiv heute noch gehört: wo darübergemalt
+   * wurde oder ein zweites Motiv liegt, hat die spätere Arbeit das Sagen. An
+   * den eigenen Feldern kommt zum Vorschein, was vor dem Einsetzen da war.
+   *
+   * Ist das Motiv unberührt, wird seine **Vorlage** wieder aufgenommen und
+   * nicht das, was auf dem Muster steht: nur so bleibt es beim Vergrößern und
+   * Drehen so scharf wie beim ersten Mal.
+   */
+  const platzierungAufnehmen = useCallback(
+    (p: Platzierung, umX = 0, umY = 0): { x: number; y: number } | null => {
+      if (!muster || !raster) return null;
+
+      const vorlage = unberuehrt(p, muster.bearbeitung) ? p.quelle : null;
+      const stueck =
+        vorlage ??
+        platzierungAlsAusschnitt(p, raster, muster.bearbeitung, muster.breite, muster.palette);
+      if (!stueck) {
+        melden(t("editor.motivWegGemalt"), "fehler");
+        return null;
+      }
+
+      // Die Vorlage liegt, wo sie abgelegt wurde; was vom Muster gelesen
+      // wurde, fängt bei seinem ersten Stich an.
+      const x = vorlage ? (p.lageX ?? p.x0) : p.x0;
+      const y = vorlage ? (p.lageY ?? p.y0) : p.y0;
+      setVorschau({
+        quelle: stueck,
+        // Eine unberührte Vorlage kommt mit ihrer Stufe und ihrem Winkel
+        // zurück; was vom Muster gelesen wurde, liegt schon so, wie es liegt.
+        stufe: vorlage ? p.stufe : STUECK_STUFE_NORMAL,
+        winkel: vorlage ? p.winkel : 0,
+        x: x + umX,
+        y: y + umY,
+        ausMotiv: p.ausMotiv,
+        name: p.name,
+        aufgenommen: p,
+      });
+      setGewaehltePlatzierung(null);
+      setAuswahl(null);
+      tippsVergessen();
+      melden(t("editor.einsetzenMeldung"));
+      return { x, y };
+    },
+    [muster, raster, melden, t, tippsVergessen],
+  );
+
   // ---------------------------------------------------------------------
   // Zeigerbehandlung
   // ---------------------------------------------------------------------
@@ -517,6 +591,7 @@ export function MusterAnsehen() {
         spur.current = [];
         rechteckStart.current = null;
         schiebeGriff.current = null;
+        ziehKandidat.current = null;
         setMalSpur(null);
         if (werkzeug === "freihand" || werkzeug === "rechteck") setAuswahl(null);
         return;
@@ -544,7 +619,21 @@ export function MusterAnsehen() {
           return;
 
         case "motiv": {
-          if (!e.beginn) return;
+          if (!e.beginn) {
+            const griff = ziehKandidat.current;
+            if (!griff || (e.x === griff.x && e.y === griff.y)) return;
+            const lage = platzierungAufnehmen(
+              griff.platzierung,
+              e.x - griff.x,
+              e.y - griff.y,
+            );
+            // Der Rest des Zuges verschiebt das Stück, das jetzt in der Hand
+            // liegt – gegriffen dort, wo der Finger aufgesetzt hat.
+            if (lage) schiebeGriff.current = { dx: griff.x - lage.x, dy: griff.y - lage.y };
+            else ziehKandidat.current = null;
+            return;
+          }
+          ziehKandidat.current = null;
           const getippt = e.y * breite + e.x;
 
           /**
@@ -558,14 +647,8 @@ export function MusterAnsehen() {
            */
           const eingesetzt = platzierungBeiFeld(platzierungen, getippt, muster.bearbeitung);
           if (eingesetzt) {
-            setGewaehltePlatzierung(eingesetzt.id);
-            setAuswahl(
-              auswahlAusMaske(
-                platzierungMaske(eingesetzt, muster.bearbeitung, breite * hoehe),
-                breite,
-              ),
-            );
-            tippsVergessen();
+            platzierungAnfassen(eingesetzt);
+            ziehKandidat.current = { platzierung: eingesetzt, x: e.x, y: e.y };
             return;
           }
           setGewaehltePlatzierung(null);
@@ -703,8 +786,18 @@ export function MusterAnsehen() {
       aehnlichkeit,
       motivWaehlen,
       platzierungen,
+      platzierungAnfassen,
+      platzierungAufnehmen,
     ],
   );
+
+  /** Ein Tipp mit der Hand: trifft er ein eingesetztes Motiv, ist es gemeint. */
+  const handTipp = ({ x, y }: { x: number; y: number }) => {
+    if (!muster) return;
+    const p = platzierungBeiFeld(platzierungen, y * muster.breite + x, muster.bearbeitung);
+    if (p) platzierungAnfassen(p);
+    else if (gewaehltePlatzierung) auswahlAufheben();
+  };
 
   // Was auf der Leinwand steht: das zusammengeführte Raster, überlagert von
   // dem Pinselstrich, der gerade noch gezogen wird.
@@ -842,6 +935,8 @@ export function MusterAnsehen() {
       werte,
       muster.breite,
       {
+        lageX: vorschau.x,
+        lageY: vorschau.y,
         ausMotiv: vorschau.ausMotiv,
         name: vorschau.name,
         quelle: vorschau.quelle,
@@ -923,48 +1018,6 @@ export function MusterAnsehen() {
       }),
       "erfolg",
     );
-  };
-
-  /**
-   * Ein eingesetztes Motiv wieder aufnehmen.
-   *
-   * Zurückgegeben wird nur, was dem Motiv heute noch gehört: wo darübergemalt
-   * wurde oder ein zweites Motiv liegt, hat die spätere Arbeit das Sagen. An
-   * den eigenen Feldern kommt zum Vorschein, was vor dem Einsetzen da war.
-   *
-   * Ist das Motiv unberührt, wird seine **Vorlage** wieder aufgenommen und
-   * nicht das, was auf dem Muster steht: nur so bleibt es beim Vergrößern und
-   * Drehen so scharf wie beim ersten Mal.
-   */
-  const platzierungAufnehmen = () => {
-    if (!muster || !raster || !platzierungJetzt) return;
-    const p = platzierungJetzt;
-
-    const ganz = unberuehrt(p, muster.bearbeitung);
-    const stueck = ganz
-      ? p.quelle
-      : platzierungAlsAusschnitt(p, raster, muster.bearbeitung, muster.breite, muster.palette);
-    if (!stueck) {
-      melden(t("editor.motivWegGemalt"), "fehler");
-      return;
-    }
-
-    setVorschau({
-      quelle: stueck,
-      // Eine unberührte Vorlage kommt mit ihrer Stufe und ihrem Winkel
-      // zurück; was vom Muster gelesen wurde, liegt schon so, wie es liegt.
-      stufe: ganz ? p.stufe : STUECK_STUFE_NORMAL,
-      winkel: ganz ? p.winkel : 0,
-      x: p.x0,
-      y: p.y0,
-      ausMotiv: p.ausMotiv,
-      name: p.name,
-      aufgenommen: p,
-    });
-    setGewaehltePlatzierung(null);
-    setAuswahl(null);
-    tippsVergessen();
-    melden(t("editor.einsetzenMeldung"));
   };
 
   /** Ein eingesetztes Motiv wieder wegnehmen – darunter kommt das Alte zurück. */
@@ -1469,6 +1522,7 @@ export function MusterAnsehen() {
               : null
           }
           onZeiger={zeiger}
+          onTipp={handTipp}
           schieben={werkzeug === "schieben" && !vorschau}
           beschriftung={t("editor.leinwandBeschriftung", {
             breite: String(muster.breite),
@@ -1673,6 +1727,36 @@ export function MusterAnsehen() {
                 ) : null}
               </div>
 
+              {/* Ein eingesetztes Motiv bleibt ein Motiv: angetippt, steht hier,
+                  was sich damit tun lässt. Über den Reitern und nicht in
+                  „Ändern": eingesetzt wird aus „Gemerkt", und wer dort das
+                  Motiv antippte, sah sonst nur den Rahmen und keinen Knopf. */}
+              {platzierungJetzt ? (
+                <div className="shrink-0 border-b border-linie">
+                  <Abschnitt
+                    titel={
+                      platzierungJetzt.name
+                        ? t("editor.motivAngefasstMitNamen", { name: platzierungJetzt.name })
+                        : t("editor.motivAngefasstTitel")
+                    }
+                    hinweis={t("editor.motivAngefasstHinweis")}
+                  >
+                    <div className="grid grid-cols-2 gap-2">
+                      <Knopf
+                        art="haupt"
+                        klein
+                        onClick={() => platzierungAufnehmen(platzierungJetzt)}
+                      >
+                        {t("editor.motivAnfassen")}
+                      </Knopf>
+                      <Knopf art="neben" klein onClick={platzierungEntfernen}>
+                        {t("editor.motivWegnehmen")}
+                      </Knopf>
+                    </div>
+                  </Abschnitt>
+                </div>
+              ) : null}
+
               <Bereichswahl
                 bereiche={[
                   { schluessel: "bearbeiten", titel: t("bereich.bearbeiten") },
@@ -1727,28 +1811,6 @@ export function MusterAnsehen() {
                           </Knopf>
                           <Knopf art="neben" klein onClick={auswahlAufheben} disabled={!hatAuswahl}>
                             {t("editor.auswahlAufheben")}
-                          </Knopf>
-                        </div>
-                      </Abschnitt>
-                    ) : null}
-
-                    {/* Ein eingesetztes Motiv bleibt ein Motiv: angetippt,
-                        steht hier, was sich damit tun lässt. */}
-                    {platzierungJetzt ? (
-                      <Abschnitt
-                        titel={
-                          platzierungJetzt.name
-                            ? t("editor.motivAngefasstMitNamen", { name: platzierungJetzt.name })
-                            : t("editor.motivAngefasstTitel")
-                        }
-                        hinweis={t("editor.motivAngefasstHinweis")}
-                      >
-                        <div className="grid grid-cols-2 gap-2">
-                          <Knopf art="haupt" klein onClick={platzierungAufnehmen}>
-                            {t("editor.motivAnfassen")}
-                          </Knopf>
-                          <Knopf art="neben" klein onClick={platzierungEntfernen}>
-                            {t("editor.motivWegnehmen")}
                           </Knopf>
                         </div>
                       </Abschnitt>

@@ -601,14 +601,14 @@ export const TEXTE = {
   "editor.motivAngefasstTitel": "Wstawiony motyw",
   "editor.motivAngefasstMitNamen": "Wstawiony motyw: {name}",
   "editor.motivAngefasstHinweis":
-    "Ten motyw został tu wstawiony i nadal jest całością. Można go przesunąć, obrócić i zmienić rozmiar albo zdjąć – pod spodem wróci to, co tam było.",
-  "editor.motivAnfassen": "Przesuń albo obróć",
+    "Ten motyw został tu wstawiony i nadal jest całością. Można go przeciągnąć palcem w inne miejsce, powiększyć, zmniejszyć, obrócić albo zdjąć – pod spodem wróci to, co tam było.",
+  "editor.motivAnfassen": "Przesuń, powiększ albo obróć",
   "editor.motivWegnehmen": "Zdejmij stąd",
   "editor.motivWeggenommen": "Motyw zdjęty. Pod spodem wróciło to, co tam było.",
   "editor.motivWegGemalt":
     "Po tym motywie nic już nie zostało – wszystko zostało zamalowane albo przykryte.",
   "editor.motivTippHinweis":
-    "Wstawione motywy zostają całością: proszę dotknąć motywu narzędziem „Motyw”, żeby znów go chwycić.",
+    "Wstawione motywy zostają całością: proszę dotknąć motywu narzędziem „Motyw” albo „Przesuń”, żeby go zmienić. Narzędziem „Motyw” można go też od razu przeciągnąć.",
   "schrittname.stueckAufgenommen": "Podniesiony motyw",
   "schrittname.motivWeggenommen": "Zdjęty motyw",
 

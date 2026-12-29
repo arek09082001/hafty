@@ -41,6 +41,9 @@ const GROESSTER = 40;
 /** Rastpunkte für „Größer" und „Kleiner". Das Mausrad zoomt stufenlos. */
 const STUFEN = [0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 8, 11, 15, 20, 26, 34, 40];
 
+/** So weit darf ein Finger zittern, und es ist immer noch ein Tipp. */
+const TIPP_SPIEL = 6;
+
 /** Luft ringsum, wenn das ganze Muster eingepasst wird. */
 const RAND = 16;
 
@@ -201,6 +204,7 @@ export function Arbeitsflaeche({
   auswahl,
   vorschau,
   onZeiger,
+  onTipp,
   schieben = false,
   beschriftung,
   className = "",
@@ -219,6 +223,11 @@ export function Arbeitsflaeche({
   auswahl?: Uint8Array | null;
   vorschau?: Einfuegevorschau | null;
   onZeiger?: (e: Zeigerereignis) => void;
+  /**
+   * Ein Tipp im Schiebemodus, der nichts verschoben hat. Wer mit der Hand auf
+   * ein eingesetztes Motiv tippt, meint das Motiv und nicht die Ansicht.
+   */
+  onTipp?: (feld: { x: number; y: number }) => void;
   /** Im Schiebemodus verschiebt jeder Zug das Muster, statt zu bearbeiten. */
   schieben?: boolean;
   beschriftung: string;
@@ -384,6 +393,8 @@ export function Arbeitsflaeche({
   // --- Zeigerbehandlung -----------------------------------------------------
   const zeiger = useRef(new Map<number, { x: number; y: number }>());
   const schiebt = useRef<{ id: number; x: number; y: number } | null>(null);
+  /** Wo ein Schiebezug anfing – `null`, sobald er mehr als ein Tipp ist. */
+  const tippStart = useRef<{ x: number; y: number } | null>(null);
   const malt = useRef<{ id: number; x: number; y: number } | null>(null);
   const kneift = useRef<{ abstand: number; x: number; y: number } | null>(null);
 
@@ -446,6 +457,7 @@ export function Arbeitsflaeche({
     if (zeiger.current.size === 2) {
       zugAbbrechen();
       schiebt.current = null;
+      tippStart.current = null;
       setZieht(true);
       kneift.current = kneifenMessen();
       return;
@@ -454,6 +466,7 @@ export function Arbeitsflaeche({
 
     if (schieben || raumTaste || e.button === 1) {
       schiebt.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      tippStart.current = schieben && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
       setZieht(true);
       feld.setPointerCapture(e.pointerId);
       return;
@@ -485,6 +498,10 @@ export function Arbeitsflaeche({
     }
 
     if (schiebt.current?.id === e.pointerId) {
+      const start = tippStart.current;
+      if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > TIPP_SPIEL) {
+        tippStart.current = null;
+      }
       verschieben(e.clientX - schiebt.current.x, e.clientY - schiebt.current.y);
       schiebt.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
       return;
@@ -515,6 +532,9 @@ export function Arbeitsflaeche({
     if (schiebt.current?.id === e.pointerId) {
       schiebt.current = null;
       setZieht(false);
+      const feld = !abbruch && tippStart.current ? feldAus(e.clientX, e.clientY) : null;
+      tippStart.current = null;
+      if (feld) onTipp?.(feld);
       return;
     }
 

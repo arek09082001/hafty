@@ -652,6 +652,19 @@ frisch gezeichnet.
 Das Schieben kostet in beiden Ansichten dasselbe: 16,7 ms je Bild, das
 schlechteste Bild 24 statt 18 ms.
 
+## Ein eingesetztes Motiv bleibt ein Motiv
+
+Das Muster merkt sich, wo ein Stück eingesetzt wurde
+(`src/lib/muster/platzierung.ts`). Ein Tipp darauf – mit „Motyw" oder
+„Przesuń" – fasst es wieder an, und über den Reitern stehen die Knöpfe zum
+Verschieben, Vergrößern, Drehen und Wegnehmen. Mit „Motyw" lässt es sich auch
+gleich ziehen. Darunter kommt zum Vorschein, was vorher dort war.
+
+Das hält über den Detailregler, eine geänderte Farbzahl, gespeicherte Stände
+und die Sicherung im Internet hinweg (dort als `<stand>.motive.gz` neben dem
+Raster). Nur wenn das Raster selbst ein anderes wird – neue Größe, anderes
+Foto oder anderer Ausschnitt –, beginnt das Muster von vorn, ohne Motive.
+
 ## Die Werkzeuge und die Bedienspalte
 
 Die Werkzeuge stehen als Schiene an der Leinwand

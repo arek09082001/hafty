@@ -24,7 +24,7 @@
  */
 
 import { LEER, type PalettenEintrag } from "./typen";
-import type { Ausschnitt } from "./raster";
+import { bearbeitungUmschreiben, type Ausschnitt } from "./raster";
 
 export type Platzierung = {
   id: string;
@@ -39,6 +39,16 @@ export type Platzierung = {
   y0: number;
   x1: number;
   y1: number;
+  /**
+   * Wo die linke obere Ecke des **Stückes** lag – nicht die seiner Stiche.
+   *
+   * Das ist zweierlei, sobald ein Stück leere Ränder hat (schräg gestellt
+   * immer) oder über den Rand des Musters hinausragt. Ohne diese Angabe
+   * rutschte es beim Wiederaufnehmen vom Fleck. Ältere Stände kennen sie
+   * nicht, dann gilt das umschließende Rechteck.
+   */
+  lageX?: number;
+  lageY?: number;
   /** Kam das Stück aus der Motivliste (und nicht aus einer Kopie)? */
   ausMotiv: boolean;
   /** Der Name des Motivs, falls es einen hatte. */
@@ -65,6 +75,8 @@ export function platzierungAnlegen(
   neu: number[],
   breite: number,
   angaben: {
+    lageX: number;
+    lageY: number;
     ausMotiv: boolean;
     name: string | null;
     quelle: Ausschnitt | null;
@@ -94,6 +106,8 @@ export function platzierungAnlegen(
     y0: y0 === Infinity ? 0 : y0,
     x1,
     y1,
+    lageX: angaben.lageX,
+    lageY: angaben.lageY,
     ausMotiv: angaben.ausMotiv,
     name: angaben.name,
     quelle: angaben.quelle,
@@ -221,4 +235,64 @@ export function platzierungMaske(
     if (bearbeitung[feld] === p.neu[i]) maske[feld] = 1;
   }
   return maske;
+}
+
+/**
+ * Die eingesetzten Motive auf eine neue Palette umschreiben.
+ *
+ * Nach dem Detailregler oder einem neuen Durchlauf haben die Farben andere
+ * Nummern. Die Handbearbeitungen werden dabei umgeschrieben – und mit genau
+ * derselben Umschreibung bleiben auch die Motive darin erkennbar. Vorher
+ * wurden sie an dieser Stelle vergessen: das Motiv war noch zu sehen, ließ
+ * sich aber nicht mehr anfassen.
+ */
+export function platzierungenUmschreiben(
+  liste: Platzierung[],
+  altePalette: PalettenEintrag[],
+  neuePalette: PalettenEintrag[],
+): Platzierung[] {
+  const um = (werte: Int16Array) => bearbeitungUmschreiben(werte, altePalette, neuePalette);
+  return liste.map((p) => ({
+    ...p,
+    alt: um(p.alt),
+    neu: um(p.neu),
+    quelle: p.quelle
+      ? {
+          ...p.quelle,
+          daten: Uint16Array.from(um(Int16Array.from(p.quelle.daten)), (wert) =>
+            wert < 0 ? LEER : wert,
+          ),
+          palette: neuePalette,
+        }
+      : null,
+  }));
+}
+
+/**
+ * Die eingesetzten Motive als Datei – für die Sicherung im Internet.
+ *
+ * JSON kennt keine getippten Felder; sie werden zu gewöhnlichen Listen und
+ * beim Lesen wieder zurück.
+ */
+export function platzierungenAlsText(liste: Platzierung[]): string {
+  return JSON.stringify(liste, (_, wert) =>
+    ArrayBuffer.isView(wert) ? Array.from(wert as unknown as ArrayLike<number>) : wert,
+  );
+}
+
+export function platzierungenAusText(text: string): Platzierung[] {
+  const liste = JSON.parse(text) as Platzierung[];
+  return liste.map((p) => ({
+    ...p,
+    indizes: Int32Array.from(p.indizes),
+    alt: Int16Array.from(p.alt),
+    neu: Int16Array.from(p.neu),
+    quelle: p.quelle
+      ? {
+          ...p.quelle,
+          daten: Uint16Array.from(p.quelle.daten),
+          maske: Uint8Array.from(p.quelle.maske),
+        }
+      : null,
+  }));
 }
