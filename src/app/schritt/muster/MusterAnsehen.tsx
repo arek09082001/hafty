@@ -80,10 +80,26 @@ import {
   motiveLaden,
   type Motiv,
 } from "@/lib/speicher/motive";
+import type { Textschluessel } from "@/lib/sprache/texte";
 import { standHolen, type Stand } from "@/lib/speicher/staende";
 import type { GarnMitVorrat } from "@/lib/speicher/garne";
 import { kennzahlenBerechnen } from "@/lib/muster/glaettung";
 import { zusammenfuehren } from "@/lib/muster/raster";
+
+/** Wie ein Stück gerade in der Hand liegt – alles, was sich daran ändern lässt. */
+type Stuecklage = {
+  quelle: Ausschnitt;
+  /** Stelle in STUECK_STUFEN. */
+  stufe: number;
+  /** Drehung in Grad, in 45er-Schritten. 0 = wie die Vorlage. */
+  winkel: number;
+  x: number;
+  y: number;
+};
+
+function lageVon({ quelle, stufe, winkel, x, y }: Stuecklage): Stuecklage {
+  return { quelle, stufe, winkel, x, y };
+}
 
 export function MusterAnsehen() {
   const {
@@ -152,14 +168,13 @@ export function MusterAnsehen() {
    * doppelt – sie legt das Stück neu auf das Raster und ist nicht umkehrbar.
    * Gespiegelt wird die Quelle selbst, das ist verlustfrei.
    */
-  const [vorschau, setVorschau] = useState<{
-    quelle: Ausschnitt;
-    /** Stelle in STUECK_STUFEN. */
-    stufe: number;
-    /** Drehung in Grad, in 45er-Schritten. 0 = wie die Vorlage. */
-    winkel: number;
-    x: number;
-    y: number;
+  const [vorschau, setVorschau] = useState<(Stuecklage & {
+    /**
+     * Die Lagen davor, die älteste zuerst. „Cofnij" geht sie einzeln zurück –
+     * eingesetzt ist das Stück ja noch nicht, im Verlauf des Musters steht
+     * davon also nichts.
+     */
+    verlauf: Stuecklage[];
     /** Motive lösen beim Einsetzen eine Sicherung aus, Kopien nicht. */
     ausMotiv: boolean;
     /** Der Name des Motivs – er steht später an der Platzierung. */
@@ -172,7 +187,7 @@ export function MusterAnsehen() {
      * „Abbrechen" genau dort wieder, wo es lag.
      */
     aufgenommen: Platzierung | null;
-  } | null>(null);
+  }) | null>(null);
   /**
    * Welches eingesetzte Motiv gerade angefasst ist.
    *
@@ -271,7 +286,7 @@ export function MusterAnsehen() {
   // React-Zustand, weil es bei jedem Ereignis anfällt.
   const spur = useRef<Array<{ x: number; y: number }>>([]);
   const rechteckStart = useRef<{ x: number; y: number } | null>(null);
-  const schiebeGriff = useRef<{ dx: number; dy: number } | null>(null);
+  const schiebeGriff = useRef<{ dx: number; dy: number; neu?: boolean } | null>(null);
   /**
    * Auf welchem eingesetzten Motiv der laufende Zug angefangen hat. Bleibt es
    * beim Tipp, ist das Motiv nur angefasst; wird gezogen, kommt es mit.
@@ -439,7 +454,39 @@ export function MusterAnsehen() {
   }, [tippsVergessen]);
 
   /**
-   * Escape räumt auf.
+   * Einen Schritt zurück – der eine Knopf für alles.
+   *
+   * Liegt ein Stück in der Hand, geht es dort Zug um Zug zurück. Ist kein Zug
+   * mehr übrig, wird es losgelassen: ein aufgenommenes Motiv liegt dann wieder
+   * genau da, wo es lag. Früher war der Knopf währenddessen gesperrt – also
+   * gerade dann, wenn sich etwas verschoben hatte.
+   */
+  const zuruecknehmen = useCallback(() => {
+    if (vorschau) {
+      const davor = vorschau.verlauf[vorschau.verlauf.length - 1];
+      if (davor) {
+        setVorschau({ ...vorschau, ...davor, verlauf: vorschau.verlauf.slice(0, -1) });
+      } else {
+        setVorschau(null);
+        alleWeg();
+      }
+      return;
+    }
+    if (!kannRueckgaengig) return;
+    rueckgaengig();
+    // Der Rahmen um ein angefasstes Motiv stünde sonst noch an der Stelle,
+    // von der es gerade verschwunden ist.
+    if (gewaehltePlatzierung) auswahlAufheben();
+  }, [vorschau, kannRueckgaengig, rueckgaengig, gewaehltePlatzierung, auswahlAufheben, alleWeg]);
+
+  const vorwaerts = useCallback(() => {
+    if (vorschau || !kannWiederholen) return;
+    wiederholen();
+    if (gewaehltePlatzierung) auswahlAufheben();
+  }, [vorschau, kannWiederholen, wiederholen, gewaehltePlatzierung, auswahlAufheben]);
+
+  /**
+   * Escape räumt auf, Strg+Z nimmt zurück, Strg+Y holt wieder.
    *
    * Was markiert ist, ist auf dem Bildschirm blau umrandet, und wer damit
    * fertig ist, sucht den Weg zurück. „Auswahl aufheben" steht zwar in der
@@ -465,9 +512,19 @@ export function MusterAnsehen() {
 
   useEffect(() => {
     const taste = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || einFensterOffen) return;
+      if (einFensterOffen) return;
+      const buchstabe = e.ctrlKey || e.metaKey ? e.key.toLowerCase() : "";
+      const zurueck = buchstabe === "z" && !e.shiftKey;
+      const vor = buchstabe === "y" || (buchstabe === "z" && e.shiftKey);
+      if (e.key !== "Escape" && !zurueck && !vor) return;
       const ziel = e.target as HTMLElement | null;
       if (ziel && (ziel.tagName === "INPUT" || ziel.tagName === "TEXTAREA" || ziel.isContentEditable)) {
+        return;
+      }
+      if (zurueck || vor) {
+        e.preventDefault();
+        if (zurueck) zuruecknehmen();
+        else vorwaerts();
         return;
       }
       if (vorschau) {
@@ -479,7 +536,7 @@ export function MusterAnsehen() {
     };
     window.addEventListener("keydown", taste);
     return () => window.removeEventListener("keydown", taste);
-  }, [einFensterOffen, vorschau, auswahlAufheben, alleWeg]);
+  }, [einFensterOffen, vorschau, auswahlAufheben, alleWeg, zuruecknehmen, vorwaerts]);
 
   /**
    * Ein anderes Werkzeug wählen.
@@ -578,6 +635,7 @@ export function MusterAnsehen() {
         ausMotiv: p.ausMotiv,
         name: p.name,
         aufgenommen: p,
+        verlauf: [],
       });
       setGewaehltePlatzierung(null);
       setAuswahl(null);
@@ -611,16 +669,22 @@ export function MusterAnsehen() {
       // Liegt eine Einfügevorschau, verschiebt jeder Zug nur sie.
       if (vorschau) {
         if (e.beginn) {
-          schiebeGriff.current = { dx: e.x - vorschau.x, dy: e.y - vorschau.y };
+          schiebeGriff.current = { dx: e.x - vorschau.x, dy: e.y - vorschau.y, neu: true };
         }
-        const griff = schiebeGriff.current ?? { dx: 0, dy: 0 };
+        const griff = (schiebeGriff.current ??= { dx: 0, dy: 0, neu: true });
         // Ein Zipfel bleibt immer auf dem Muster: ganz hinausgeschoben wäre
         // das Stück nicht mehr zu sehen und nicht mehr zu greifen.
         const w = vorschauStueck?.w ?? 1;
         const h = vorschauStueck?.h ?? 1;
         const x = Math.max(1 - w, Math.min(breite - 1, e.x - griff.dx));
         const y = Math.max(1 - h, Math.min(hoehe - 1, e.y - griff.dy));
-        setVorschau((v) => (v ? { ...v, x, y } : v));
+        if (x === vorschau.x && y === vorschau.y) return;
+        // Ein ganzer Zug ist ein Schritt zurück und nicht jedes Feld einzeln.
+        const merken = griff.neu === true;
+        griff.neu = false;
+        setVorschau((v) =>
+          v ? { ...v, x, y, verlauf: merken ? [...v.verlauf, lageVon(v)] : v.verlauf } : v,
+        );
         return;
       }
 
@@ -903,6 +967,7 @@ export function MusterAnsehen() {
       ausMotiv,
       name,
       aufgenommen: null,
+      verlauf: [],
       x: Math.max(0, Math.floor((muster.breite - stueck.w) / 2)),
       y: Math.max(0, Math.floor((muster.hoehe - stueck.h) / 2)),
     });
@@ -965,7 +1030,7 @@ export function MusterAnsehen() {
     // das Motiv bleibt das, das es war.
     const geaendert = [...danach].some(([feld, wert]) => muster.bearbeitung[feld] !== wert);
     if (geaendert) {
-      felderAendern("schrittname.stueckEingesetzt", [...danach.keys()], [...danach.values()], [
+      felderAendern(alt ? "schrittname.stueckVerschoben" : "schrittname.stueckEingesetzt", [...danach.keys()], [...danach.values()], [
         ...(alt ? ausStapelNehmen(platzierungen, alt) : platzierungen),
         platzierung,
       ]);
@@ -1101,6 +1166,7 @@ export function MusterAnsehen() {
       const jetzt = skalierteMasse(drehenGrad(v.quelle, winkel), STUECK_STUFEN[v.stufe]);
       return {
         ...v,
+        verlauf: [...v.verlauf, lageVon(v)],
         winkel,
         x: Math.round(v.x + (alt.w - jetzt.w) / 2),
         y: Math.round(v.y + (alt.h - jetzt.h) / 2),
@@ -1120,6 +1186,7 @@ export function MusterAnsehen() {
       v
         ? {
             ...v,
+            verlauf: [...v.verlauf, lageVon(v)],
             quelle:
               richtung === "waagerecht"
                 ? spiegelnWaagerecht(v.quelle)
@@ -1164,6 +1231,7 @@ export function MusterAnsehen() {
       const jetzt = skalierteMasse(gedreht, STUECK_STUFEN[neu]);
       return {
         ...v,
+        verlauf: [...v.verlauf, lageVon(v)],
         stufe: neu,
         x: Math.round(v.x + (alt.w - jetzt.w) / 2),
         y: Math.round(v.y + (alt.h - jetzt.h) / 2),
@@ -1483,6 +1551,46 @@ export function MusterAnsehen() {
     zaehlung: String(einstellungen.stoffzaehlung),
   });
 
+  /** Was der große Knopf als Nächstes zurücknimmt. */
+  const zurueckWas: Textschluessel | null = vorschau
+    ? vorschau.verlauf.length > 0
+      ? "editor.zurueckZug"
+      : vorschau.aufgenommen
+        ? "editor.zurueckAnPlatz"
+        : "editor.zurueckNichtEinsetzen"
+    : letzterSchrittTitel;
+
+  const zurueckKnoepfe = (
+    <>
+      <button
+        type="button"
+        onClick={zuruecknehmen}
+        disabled={!vorschau && !kannRueckgaengig}
+        className="flex min-h-[72px] items-center gap-3 rounded-xl border-2 border-hauptaktion bg-white px-5 py-2 text-left text-hauptaktion shadow-[0_2px_10px_rgba(0,0,0,0.15)] hover:bg-gewaehlt active:translate-y-[1px] disabled:cursor-not-allowed disabled:border-linie disabled:text-gedaempft disabled:shadow-none disabled:hover:bg-white"
+      >
+        <Bogenpfeil />
+        <span>
+          <span className="block text-[1.3rem] leading-tight font-bold">
+            {t("editor.rueckgaengig")}
+          </span>
+          {zurueckWas ? (
+            <span className="block text-[0.9rem] leading-tight text-gedaempft">{t(zurueckWas)}</span>
+          ) : null}
+        </span>
+      </button>
+      {kannWiederholen && !vorschau ? (
+        <Knopf
+          art="neben"
+          klein
+          onClick={vorwaerts}
+          title={naechsterSchrittTitel ? t(naechsterSchrittTitel) : undefined}
+        >
+          {t("editor.wiederholen")}
+        </Knopf>
+      ) : null}
+    </>
+  );
+
   return (
     <Seite
       dicht
@@ -1497,24 +1605,9 @@ export function MusterAnsehen() {
             <KnopfLink art="neben" klein href="/schritt/einstellungen">
               {t("editor.einSchrittZurueck")}
             </KnopfLink>
-            <Knopf
-              art="neben"
-              klein
-              onClick={rueckgaengig}
-              disabled={!kannRueckgaengig || vorschau !== null}
-              title={letzterSchrittTitel ? t(letzterSchrittTitel) : undefined}
-            >
-              {t("editor.rueckgaengig")}
-            </Knopf>
-            <Knopf
-              art="neben"
-              klein
-              onClick={wiederholen}
-              disabled={!kannWiederholen || vorschau !== null}
-              title={naechsterSchrittTitel ? t(naechsterSchrittTitel) : undefined}
-            >
-              {t("editor.wiederholen")}
-            </Knopf>
+            {/* Schmal liegt die Leinwand über der Bedienung und rollt weg;
+                die Fußleiste bleibt immer stehen. */}
+            <div className="flex gap-2 lg:hidden">{zurueckKnoepfe}</div>
           </div>
           {/* Liegt noch ein Stück in der Hand, wird es dort eingesetzt, wo es
               zu sehen ist – auf dem Ausdruck soll stehen, was hier steht. */}
@@ -1582,7 +1675,13 @@ export function MusterAnsehen() {
               links. Als eigene Zeile über dem Bild haben sie achtzig Punkte
               Höhe gekostet – und sie gehören ohnehin ans Bild und nicht in
               die Bedienspalte. */}
-          <div className="pointer-events-none absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-2">
+          <div className="pointer-events-none absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-2">
+            {/* Groß und direkt am Muster: in der Fußleiste war der Knopf klein
+                und wurde übersehen. Nicht oben links – dort legen sich die
+                Meldungen darüber, gerade beim Verschieben. */}
+            <div className="pointer-events-auto hidden items-center gap-2 lg:flex">
+              {zurueckKnoepfe}
+            </div>
             <div className="pointer-events-auto flex flex-wrap gap-1 rounded-xl border border-linie bg-white/95 p-1 shadow-[0_2px_10px_rgba(0,0,0,0.12)]">
               <Sichtknopf onClick={ansicht.kleiner} disabled={!ansicht.kannKleiner}>
                 {t("editor.kleiner")}
@@ -2188,6 +2287,27 @@ export function MusterAnsehen() {
         onAbbrechen={() => setMotivZumLoeschen(null)}
       />
     </Seite>
+  );
+}
+
+/** Der gebogene Pfeil nach links, wie ihn jeder vom Zurücknehmen kennt. */
+function Bogenpfeil() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="34"
+      height="34"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className="shrink-0"
+    >
+      <path d="M8.5 4.5 3.5 9.5l5 5" />
+      <path d="M3.5 9.5h10.5a5.5 5.5 0 0 1 0 11H9" />
+    </svg>
   );
 }
 
