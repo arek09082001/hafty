@@ -772,7 +772,10 @@ Statt des ganzen Musters lässt sich auch **eine einzelne Seite** drucken
 (`src/components/Druckbereich.tsx`). Ein Tipp auf die Vorschau nimmt eines der
 Blätter des ganzen Ausdrucks, mit gleicher Quadratgröße und Nummer – so lässt
 sich nach einer Änderung ein Blatt austauschen. Ein gezogenes Rechteck oder
-ein eingesetztes Motiv füllt dagegen die Seite. Die Garnliste dazu
+ein eingesetztes Motiv füllt dagegen die Seite; der Rahmen lässt sich an
+Griffen, durch Verschieben und über zwei Zahlen nachstellen. Mehr als 46 × 63
+Quadrate kommen nie auf ein Blatt: ein größerer Bereich wird auf mehrere
+verteilt, und ein Knopf verkleinert ihn auf eines. Die Garnliste dazu
 kommt von selbst mit, sobald der Bereich eine Farbe enthält, die auf diesem
 Gerät noch auf keiner gedruckten Liste des Musters stand
 (`src/lib/druck/gedruckte-farben.ts`); an- und abwählen lässt sie sich immer.

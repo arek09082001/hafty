@@ -428,16 +428,20 @@ export const TEXTE = {
   "druck.ganzesMuster": "Cały wzór",
   "druck.nurFragment": "Tylko fragment",
   "druck.knopfFragment": "Drukuj fragment",
-  "druck.fragmentWaehlen": "Wydrukuje się to, co jest w zielonej ramce",
+  "druck.fragmentWaehlen": "W ramce: szerokość {breite} × wysokość {hoehe} · {anzahl} {anzahl|kartka|kartki|kartek}",
   "druck.fragmentTitel": "Który fragment?",
   "druck.fragmentHinweis":
-    "Jedno dotknięcie podglądu wybiera kartkę z całego wydruku – pasuje do kartek wydrukowanych wcześniej. Inny fragment można zaznaczyć, przeciągając po nim palcem.",
+    "Ramkę można powiększyć lub zmniejszyć za białe kółka i przesunąć, ciągnąc za środek. Jedno dotknięcie podglądu wybiera całą kartkę, pasującą do wydrukowanych wcześniej.",
   "druck.fragmentMotive": "Albo wstawiony motyw:",
   "druck.fragmentErgebnis":
-    "{breite} × {hoehe} ściegów na jednej stronie. Jeden kwadracik ma {mm} mm.",
+    "Zaznaczono {breite} {breite|kwadracik|kwadraciki|kwadracików} na szerokość i {hoehe} na wysokość. To {anzahl} {anzahl|kartka|kartki|kartek}, jeden kwadracik ma {mm} mm.",
+  "druck.fragmentBreite": "Kwadraciki na szerokość",
+  "druck.fragmentHoehe": "Kwadraciki na wysokość",
+  "druck.fragmentPassend": "Zmniejsz do jednej kartki",
+  "druck.fragmentHoechstens":
+    "Na jednej kartce mieści się najwyżej {breite} kwadracików na szerokość i {hoehe} na wysokość.",
+  "druck.fragmentPasst": "Mieści się na jednej kartce",
   "druck.fragmentKartka": "To kartka {spalte} od lewej, {reihe} od góry.",
-  "druck.fragmentZuGross":
-    "Ten fragment jest duży, więc kwadraciki będą bardzo małe. Lepiej zaznaczyć mniejszy.",
   "druck.fragmentMitNici": "Dodaj kartkę z kolorami",
   "druck.fragmentNeueFarben":
     "{anzahl} {anzahl|koloru|kolorów|kolorów} z tego fragmentu nie ma jeszcze na wydrukowanej liście nici.",
@@ -494,6 +498,7 @@ export const TEXTE = {
   "pdf.masseKurz": "{breite} cm × {hoehe} cm na kanwie Aida {zaehlung}",
   "pdf.reihenSpalten": "Rzędy {vonReihe} do {bisReihe} · kolumny {vonSpalte} do {bisSpalte}",
   "pdf.fragmentFuss": "fragment wzoru",
+  "pdf.fragmentFussTeil": "fragment wzoru, kartka {nummer} z {gesamt}",
   "pdf.blattFuss": "kartka {spalte} od lewej, {reihe} od góry",
 
   "arbeit.bildLesen": "Wczytywanie zdjęcia.",
