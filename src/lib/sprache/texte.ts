@@ -424,6 +424,24 @@ export const TEXTE = {
   "druck.sichern": "Zapisz wzór na urządzeniu",
   "druck.keinFenster":
     "Jeśli żadne okno się nie otworzyło, przeglądarka je zatrzymała. Proszę wtedy dotknąć przycisku poniżej.",
+  "druck.wasDrucken": "Co wydrukować?",
+  "druck.ganzesMuster": "Cały wzór",
+  "druck.nurFragment": "Tylko fragment",
+  "druck.knopfFragment": "Drukuj fragment",
+  "druck.fragmentWaehlen": "Wydrukuje się to, co jest w zielonej ramce",
+  "druck.fragmentTitel": "Który fragment?",
+  "druck.fragmentHinweis":
+    "Jedno dotknięcie podglądu wybiera kartkę z całego wydruku – pasuje do kartek wydrukowanych wcześniej. Inny fragment można zaznaczyć, przeciągając po nim palcem.",
+  "druck.fragmentMotive": "Albo wstawiony motyw:",
+  "druck.fragmentErgebnis":
+    "{breite} × {hoehe} ściegów na jednej stronie. Jeden kwadracik ma {mm} mm.",
+  "druck.fragmentKartka": "To kartka {spalte} od lewej, {reihe} od góry.",
+  "druck.fragmentZuGross":
+    "Ten fragment jest duży, więc kwadraciki będą bardzo małe. Lepiej zaznaczyć mniejszy.",
+  "druck.fragmentMitNici": "Dodaj kartkę z kolorami",
+  "druck.fragmentNeueFarben":
+    "{anzahl} {anzahl|koloru|kolorów|kolorów} z tego fragmentu nie ma jeszcze na wydrukowanej liście nici.",
+  "druck.fragmentNici": "Nici w tym fragmencie ({anzahl})",
   "druck.quadratTitel": "Wielkość kwadracików",
   "druck.quadratHinweis":
     "Większe kwadraciki łatwiej odczytać, ale potrzeba na nie więcej kartek ze wzorem.",
@@ -475,6 +493,7 @@ export const TEXTE = {
   "pdf.freieFelder": "{anzahl} {anzahl|pole zostaje puste|pola zostają puste|pól zostaje pustych}",
   "pdf.masseKurz": "{breite} cm × {hoehe} cm na kanwie Aida {zaehlung}",
   "pdf.reihenSpalten": "Rzędy {vonReihe} do {bisReihe} · kolumny {vonSpalte} do {bisSpalte}",
+  "pdf.fragmentFuss": "fragment wzoru",
   "pdf.blattFuss": "kartka {spalte} od lewej, {reihe} od góry",
 
   "arbeit.bildLesen": "Wczytywanie zdjęcia.",

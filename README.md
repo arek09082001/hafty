@@ -768,6 +768,15 @@ also 3,9 mm, 5,0 mm oder 6,2 mm. Passt das Muster auf ein
 Blatt, werden sie so groß wie möglich. Die Wahl merkt sich das Gerät
 (`src/lib/druck/quadratgroesse.ts`).
 
+Statt des ganzen Musters lässt sich auch **eine einzelne Seite** drucken
+(`src/components/Druckbereich.tsx`). Ein Tipp auf die Vorschau nimmt eines der
+Blätter des ganzen Ausdrucks, mit gleicher Quadratgröße und Nummer – so lässt
+sich nach einer Änderung ein Blatt austauschen. Ein gezogenes Rechteck oder
+ein eingesetztes Motiv füllt dagegen die Seite. Die Garnliste dazu
+kommt von selbst mit, sobald der Bereich eine Farbe enthält, die auf diesem
+Gerät noch auf keiner gedruckten Liste des Musters stand
+(`src/lib/druck/gedruckte-farben.ts`); an- und abwählen lässt sie sich immer.
+
 Der Garnverbrauch ist geschätzt: ein volles Kreuz zieht den Faden zweimal
 über die Diagonale und zweimal auf der Rückseite entlang, das sind rund
 `4,83 · Kästchenseite`, plus 15 % für Anfänge, Enden und Übergänge. Auf
