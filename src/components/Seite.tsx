@@ -6,7 +6,8 @@ import type { ReactNode } from "react";
  * Untereinander gestapelt nahm die Leiste dort den halben Bildschirm.
  */
 const FUSS_HANDY =
-  "max-sm:gap-2 max-sm:[&>a]:flex-auto max-sm:[&>a]:px-2 max-sm:[&>a]:text-[1.1rem] " +
+  "max-sm:gap-2 max-sm:[&>a]:min-h-[56px] max-sm:[&>button]:min-h-[56px] max-sm:[&>a]:py-1 max-sm:[&>button]:py-1 " +
+  "max-sm:[&>a]:flex-auto max-sm:[&>a]:px-2 max-sm:[&>a]:text-[1.1rem] " +
   "max-sm:[&>button]:flex-auto max-sm:[&>button]:px-2 max-sm:[&>button]:text-[1.1rem]";
 
 /**
@@ -84,7 +85,7 @@ export function Seite({
         <div className="min-h-0 flex-1">{children}</div>
 
         {fuss ? (
-          <footer className="shrink-0 border-t border-linie bg-papier px-4 py-2">
+          <footer className="shrink-0 border-t border-linie bg-papier px-4 py-1.5 sm:py-2">
             <div className={`flex flex-wrap items-center justify-between gap-3 ${FUSS_HANDY}`}>{fuss}</div>
           </footer>
         ) : null}
@@ -119,7 +120,7 @@ export function Seite({
       <div className="flex-1">{children}</div>
 
       {fuss ? (
-        <footer className="sticky bottom-0 z-10 -mx-4 border-t border-linie bg-papier px-4 py-2 sm:-mx-6 sm:px-6 sm:py-4">
+        <footer className="sticky bottom-0 z-10 -mx-4 border-t border-linie bg-papier px-4 py-1.5 sm:-mx-6 sm:px-6 sm:py-4">
           <div className={`flex flex-wrap items-center justify-between gap-4 ${FUSS_HANDY}`}>{fuss}</div>
         </footer>
       ) : null}

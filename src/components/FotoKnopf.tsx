@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Knopf } from "./Knopf";
+import { Knopf, Kurztext } from "./Knopf";
 import { useMeldungen } from "./Meldungen";
 import { useSprache } from "@/lib/sprache/SprachProvider";
 import { fotoBereitlegen, fotoFehler } from "@/lib/foto";
@@ -17,7 +17,14 @@ const ZIEL = "/schritt/bild?neu=1";
  * dasselbe noch einmal anbot. Jetzt steht nach dem Aussuchen sofort das Bild
  * da. Wer die Galerie ohne Auswahl schließt, bleibt, wo er war.
  */
-export function FotoKnopf({ gross = false }: { gross?: boolean }) {
+export function FotoKnopf({
+  gross = false,
+  kurz = false,
+}: {
+  gross?: boolean;
+  /** Auf dem Handy knapper beschriftet, wenn daneben noch ein Knopf steht. */
+  kurz?: boolean;
+}) {
   const { t } = useSprache();
   const { melden } = useMeldungen();
   const router = useRouter();
@@ -52,7 +59,13 @@ export function FotoKnopf({ gross = false }: { gross?: boolean }) {
         aria-label={t("start.neuesBild")}
       />
       <Knopf art="haupt" gross={gross} disabled={laedt} onClick={() => feld.current?.click()}>
-        {laedt ? t("bild.wirdGeoeffnet") : t("start.neuesBild")}
+        {laedt ? (
+          t("bild.wirdGeoeffnet")
+        ) : kurz ? (
+          <Kurztext kurz={t("start.neuesBildKurz")}>{t("start.neuesBild")}</Kurztext>
+        ) : (
+          t("start.neuesBild")
+        )}
       </Knopf>
     </>
   );

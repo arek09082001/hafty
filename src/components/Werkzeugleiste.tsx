@@ -133,7 +133,7 @@ export function Werkzeugleiste({
       role="toolbar"
       aria-label={t("werkzeug.frage")}
       aria-orientation="vertical"
-      className="flex shrink-0 items-stretch gap-1 overflow-x-auto border-b border-linie bg-white px-2 py-1.5 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-1.5 lg:py-2"
+      className="flex shrink-0 items-stretch gap-1 overflow-x-auto border-b border-linie bg-white px-2 py-1 sm:py-1.5 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-1.5 lg:py-2"
     >
       {GRUPPEN.map((gruppe) => (
         <div key={gruppe.art} className="flex items-stretch gap-1 lg:flex-col">
@@ -149,7 +149,7 @@ export function Werkzeugleiste({
                 onClick={() => onWaehlen(werkzeug.art)}
                 aria-pressed={ist}
                 title={t(werkzeug.titel)}
-                className={`flex w-[82px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-[0.75rem] font-semibold ${
+                className={`flex w-[74px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-0.5 py-1 text-[0.7rem] sm:w-[82px] sm:gap-1 sm:px-1 sm:py-2 sm:text-[0.75rem] font-semibold ${
                   ist
                     ? "border-hauptaktion bg-gewaehlt text-hauptaktion hover:bg-gewaehlt-tief"
                     : "border-linie bg-white text-tinte hover:bg-hinweis"

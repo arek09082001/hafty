@@ -101,6 +101,12 @@ export function BildAussuchen() {
           <span className="text-[1.05rem] max-sm:hidden">
             {bild ? t("bild.ausgewaehlt", { name: bild.name }) : t("bild.nochKeins")}
           </span>
+          {/* Auf dem Handy neben „Weiter" statt als eigene Zeile über dem Bild. */}
+          {bild ? (
+            <Knopf art="neben" onClick={explorerOeffnen} disabled={laedt} className="sm:hidden">
+              {t("bild.anderesKurz")}
+            </Knopf>
+          ) : null}
           {bild && !laedt ? (
             <KnopfLink art="haupt" gross href="/schritt/einstellungen">
               <Kurztext kurz={t("allgemein.weiter")}>{t("bild.weiter")}</Kurztext>
@@ -141,15 +147,15 @@ export function BildAussuchen() {
              Kein Rahmen mehr um das Ganze: die Überschrift und die Linie
              darunter sagen schon, dass hier ein Abschnitt anfängt. */
           <section className="flex flex-col gap-4 sm:gap-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-linie pb-3 sm:gap-4 sm:pb-4">
-              <div className="max-sm:hidden">
+            <div className="hidden flex-wrap items-center justify-between gap-4 border-b border-linie pb-4 sm:flex">
+              <div>
                 <p className="text-[1.2rem] font-bold">{t("bild.wirdVerwendet")}</p>
                 <p className="text-[1.05rem] text-gedaempft">{bild.name}</p>
               </div>
               {/* Ein Tipp, ein Dialog. Das alte Bild bleibt so lange stehen,
                   bis wirklich ein neues gewählt ist – wer den Dialog wieder
                   zumacht, steht nicht plötzlich ohne Bild da. */}
-              <Knopf art="neben" onClick={explorerOeffnen} disabled={laedt} className="max-sm:w-full">
+              <Knopf art="neben" onClick={explorerOeffnen} disabled={laedt}>
                 {t("bild.anderesWaehlen")}
               </Knopf>
             </div>

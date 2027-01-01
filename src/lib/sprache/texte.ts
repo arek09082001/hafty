@@ -46,6 +46,7 @@ export const TEXTE = {
   "bild.wirdGeoeffnet": "Otwieram zdjęcie …",
   "bild.wirdVerwendet": "To zdjęcie zostanie użyte",
   "bild.anderesWaehlen": "Wybierz inne zdjęcie",
+  "bild.anderesKurz": "Inne zdjęcie",
   "bild.eigenesFoto": "Własne zdjęcie",
   "bild.eigenesFotoText":
     "Proszę dotknąć przycisku. Od razu otworzy się okno urządzenia, w którym można wybrać zdjęcie.",
@@ -539,6 +540,7 @@ export const TEXTE = {
   "start.nochNichts":
     "Tu jeszcze nic nie ma. Proszę zacząć od zdjęcia – zielony przycisk na dole prowadzi dalej.",
   "start.neuesBild": "Wybierz nowe zdjęcie",
+  "start.neuesBildKurz": "Nowe zdjęcie",
   "start.fussHinweis": "Nowe zdjęcie można wybrać w każdej chwili.",
   "start.ohneBild": "bez zdjęcia",
   "start.ohneNamen": "Bez nazwy",
@@ -547,6 +549,7 @@ export const TEXTE = {
   "start.farben": "{anzahl} {anzahl|kolor|kolory|kolorów}",
   "start.oeffnen": "Otwórz",
   "start.vergleichen": "Wszystkie wersje",
+  "start.vergleichenKurz": "Wersje",
   "start.loeschen": "Usuń",
   "start.loeschenTitel": "Usunąć „{name}”?",
   "start.loeschenText":
@@ -609,6 +612,7 @@ export const TEXTE = {
   "kanwa.breite": "Szerokość kanwy",
   "kanwa.hoehe": "Wysokość kanwy",
   "kanwa.anlegen": "Utwórz pustą kanwę",
+  "kanwa.anlegenKurz": "Utwórz kanwę",
   "kanwa.wirdAngelegt": "Tworzenie …",
   "kanwa.zurueck": "Wróć do moich wzorów",
   "kanwa.fehler": "Nie udało się utworzyć pustej kanwy. Proszę spróbować jeszcze raz.",

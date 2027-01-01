@@ -71,7 +71,11 @@ export function LeereKanwa() {
                 <Kurztext kurz={t("allgemein.zurueck")}>{t("kanwa.zurueck")}</Kurztext>
               </KnopfLink>
               <Knopf art="haupt" gross onClick={anlegen} disabled={laeuft || zuGross}>
-                {laeuft ? t("kanwa.wirdAngelegt") : t("kanwa.anlegen")}
+                {laeuft ? (
+                  t("kanwa.wirdAngelegt")
+                ) : (
+                  <Kurztext kurz={t("kanwa.anlegenKurz")}>{t("kanwa.anlegen")}</Kurztext>
+                )}
               </Knopf>
             </>
           }

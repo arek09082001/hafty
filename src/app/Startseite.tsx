@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Kopfzeile } from "@/components/Kopfzeile";
 import { Seite } from "@/components/Seite";
-import { Knopf, KnopfLink } from "@/components/Knopf";
+import { Knopf, KnopfLink, Kurztext } from "@/components/Knopf";
 import { FotoKnopf } from "@/components/FotoKnopf";
 import { Hinweis } from "@/components/Hinweis";
 import { MusterLoeschen } from "@/components/Musterbild";
@@ -116,7 +116,7 @@ export function Startseite() {
                 {/* Hier stehen nur die zuletzt angefassten Muster. Wer
                     aufräumen, suchen oder umbenennen will, geht weiter in die
                     Verwaltung. */}
-                <Link href="/wzory" className="text-[1.05rem] font-semibold underline">
+                <Link href="/wzory" className="text-[1.05rem] font-semibold underline max-sm:hidden">
                   {t("start.alleVerwalten")}
                 </Link>
               </div>
@@ -172,8 +172,12 @@ export function Startseite() {
                       </span>
                     </button>
 
+                    {/* Eine einzige Fassung zeigt auf dem Handy nur noch einmal
+                        dasselbe Bild – dort bleibt sie weg. */}
                     {projekt.staende.length > 0 ? (
-                      <ul className="flex gap-2 overflow-x-auto pb-1">
+                      <ul
+                        className={`gap-2 ${projekt.staendeAnzahl > 1 ? "flex" : "hidden sm:flex"} overflow-x-auto pb-1`}
+                      >
                         {projekt.staende.map((stand) => (
                           <li key={stand.id} className="shrink-0">
                             <button
@@ -204,16 +208,17 @@ export function Startseite() {
                       </ul>
                     ) : null}
 
-                    <div className="flex flex-wrap gap-2">
-                      <Knopf klein onClick={() => oeffnen(projekt.id)} disabled={oeffnetGerade !== null}>
+                    <div className="flex flex-wrap gap-2 max-sm:flex-nowrap max-sm:[&>button]:px-3">
+                      <Knopf klein className="max-sm:flex-1" onClick={() => oeffnen(projekt.id)} disabled={oeffnetGerade !== null}>
                         {oeffnetGerade === projekt.id ? t("allgemein.wirdGeholt") : t("start.oeffnen")}
                       </Knopf>
                       <Knopf
                         klein
                         onClick={() => setVergleich(projekt.id)}
                         disabled={projekt.staendeAnzahl === 0}
+                        className={projekt.staendeAnzahl > 1 ? "max-sm:flex-1" : "max-sm:hidden"}
                       >
-                        {t("start.vergleichen")}
+                        <Kurztext kurz={t("start.vergleichenKurz")}>{t("start.vergleichen")}</Kurztext>
                       </Knopf>
                       <Knopf art="still" klein onClick={() => setZumLoeschen(projekt)}>
                         {t("start.loeschen")}
