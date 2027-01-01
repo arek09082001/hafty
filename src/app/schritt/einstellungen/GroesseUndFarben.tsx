@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Seite } from "@/components/Seite";
-import { Knopf, KnopfLink } from "@/components/Knopf";
+import { Knopf, KnopfLink, Kurztext } from "@/components/Knopf";
 import { Hinweis } from "@/components/Hinweis";
 import { Zahlenwahl } from "@/components/Zahlenwahl";
 import { Rechenfortschritt } from "@/components/Rechenfortschritt";
@@ -83,10 +83,11 @@ export function GroesseUndFarben() {
     <Seite
       titel={t("einst.titel")}
       erklaerung={t("einst.erklaerung")}
+      erklaerungNurBreit
       fuss={
         <>
           <KnopfLink art="neben" href="/schritt/bild">
-            {t("einst.zurueckBild")}
+            <Kurztext kurz={t("allgemein.zurueck")}>{t("einst.zurueckBild")}</Kurztext>
           </KnopfLink>
           <Knopf art="haupt" gross onClick={musterErstellen} disabled={laeuft}>
             {laeuft ? t("einst.wirdBerechnet") : t("einst.musterErstellen")}
@@ -99,11 +100,11 @@ export function GroesseUndFarben() {
             der Kasten beim Tippen auf „Muster erstellen" dazu und schob die
             ganze Seite nach unten – genau in dem Augenblick, in dem die
             Nutzerin noch auf den Knopf schaut. */}
-        <div className="min-h-[6.5rem]">
+        <div className={`sm:min-h-[6.5rem] ${laeuft ? "" : "max-sm:hidden"}`}>
           {laeuft ? <Rechenfortschritt fortschritt={fortschritt} /> : null}
         </div>
 
-        <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
+        <div className="grid grid-cols-1 gap-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
           <div className="flex flex-col gap-9">
             <Zahlenwahl
               beschriftung={t("einst.breite")}

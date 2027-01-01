@@ -1,18 +1,16 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Seite } from "@/components/Seite";
-import { Knopf, KnopfLink } from "@/components/Knopf";
+import { Knopf, KnopfLink, Kurztext } from "@/components/Knopf";
 import { Hinweis } from "@/components/Hinweis";
 import { Zuschnitt } from "@/components/Zuschnitt";
 import { istGanzesBild } from "@/lib/muster/ausschnitt";
 import { useMuster } from "@/lib/zustand/MusterProvider";
 import { useSprache } from "@/lib/sprache/SprachProvider";
 import { useMeldungen } from "@/components/Meldungen";
-
-/** Höchstgröße einer Bilddatei: 25 MB. Darüber wird es auf dem Tablet zäh. */
-const MAX_BYTES = 25 * 1024 * 1024;
+import { fotoAbholen, fotoFehler, fotoVerkleinern, type Foto } from "@/lib/foto";
 
 export function BildAussuchen() {
   const { bild, bildWaehlen, ausschnittSetzen, zugeordnetesProjekt, neuAnfangen } = useMuster();
@@ -22,23 +20,43 @@ export function BildAussuchen() {
   const router = useRouter();
   const suche = useSearchParams();
 
+  const neuGewuenscht = suche.get("neu") === "1";
+  /** Ein großes Handyfoto zu öffnen dauert einen Augenblick. */
+  const [laedt, setLaedt] = useState(neuGewuenscht);
+
+  const fotoAufnehmen = useCallback(
+    async (foto: Foto) => {
+      try {
+        await bildWaehlen(await fotoVerkleinern(foto));
+      } catch {
+        melden(t("bild.fehlerNichtLesbar"), "fehler");
+      }
+    },
+    [bildWaehlen, melden, t],
+  );
+
   /**
    * „Neues Bild aussuchen" von der Startseite kommt mit `?neu=1` hier an und
-   * räumt den Arbeitsstand aus der Anzeige.
+   * räumt den Arbeitsstand aus der Anzeige. Das Foto ist dort schon gewählt
+   * und wird hier nur noch abgeholt (siehe `FotoKnopf`).
    *
    * Ohne das stand hier das zuletzt bearbeitete Bild: die App holt beim
    * Öffnen den Arbeitsstand zurück, damit ein Absturz nichts kostet. Wer ein
    * neues Foto wollte, war damit wieder in seinem alten Projekt. Gelöscht
    * wird nichts – über „Meine Muster" führt der Weg zu jedem Projekt zurück.
    */
-  const neuGewuenscht = suche.get("neu") === "1";
+  const abgeholt = useRef(false);
   useEffect(() => {
-    if (!neuGewuenscht) return;
+    if (!neuGewuenscht || abgeholt.current) return;
+    abgeholt.current = true;
     neuAnfangen();
+    void fotoAbholen()
+      .then((foto) => (foto ? fotoAufnehmen(foto) : undefined))
+      .finally(() => setLaedt(false));
     // Die Marke hat ihre Aufgabe erfüllt. Bliebe sie in der Adresse stehen,
     // räumte ein Neuladen der Seite das gerade ausgesuchte Foto wieder weg.
     router.replace("/schritt/bild");
-  }, [neuGewuenscht, neuAnfangen, router]);
+  }, [neuGewuenscht, neuAnfangen, fotoAufnehmen, router]);
 
   /**
    * Den Dateiauswahl-Dialog des Geräts aufmachen – und zwar sofort, mit
@@ -53,7 +71,9 @@ export function BildAussuchen() {
    */
   function explorerOeffnen() {
     dateiFeld.current?.click();
-    void vollbild();
+    // Nur am Rechner: auf dem Handy liegt die Galerie ohnehin über allem, und
+    // im Vollbild fehlten danach die gewohnten Tasten des Geräts.
+    if (window.matchMedia("(pointer: fine)").matches) void vollbild();
   }
 
   async function dateiGewaehlt(e: React.ChangeEvent<HTMLInputElement>) {
@@ -61,44 +81,46 @@ export function BildAussuchen() {
     e.target.value = ""; // damit dieselbe Datei noch einmal gewählt werden kann
     if (!datei) return;
 
-    if (!datei.type.startsWith("image/")) {
-      melden(t("bild.fehlerKeinBild"), "fehler");
-      return;
-    }
-    if (datei.size > MAX_BYTES) {
-      melden(t("bild.fehlerZuGross"), "fehler");
+    const fehler = fotoFehler(datei);
+    if (fehler) {
+      melden(t(fehler), "fehler");
       return;
     }
 
-    try {
-      await bildWaehlen({ name: datei.name, blob: datei });
-    } catch {
-      melden(t("bild.fehlerNichtLesbar"), "fehler");
-    }
+    setLaedt(true);
+    await fotoAufnehmen({ name: datei.name, blob: datei });
+    setLaedt(false);
   }
 
   return (
     <Seite
       titel={t("bild.titel")}
-      erklaerung={t("bild.erklaerung")}
+      erklaerung={bild || laedt ? undefined : t("bild.erklaerung")}
       fuss={
         <>
-          <span className="text-[1.05rem]">
+          <span className="text-[1.05rem] max-sm:hidden">
             {bild ? t("bild.ausgewaehlt", { name: bild.name }) : t("bild.nochKeins")}
           </span>
+          {/* Auf dem Handy neben „Weiter" statt als eigene Zeile über dem Bild. */}
           {bild ? (
+            <Knopf art="neben" onClick={explorerOeffnen} disabled={laedt} className="sm:hidden">
+              {t("bild.anderesKurz")}
+            </Knopf>
+          ) : null}
+          {bild && !laedt ? (
             <KnopfLink art="haupt" gross href="/schritt/einstellungen">
-              {t("bild.weiter")}
+              <Kurztext kurz={t("allgemein.weiter")}>{t("bild.weiter")}</Kurztext>
             </KnopfLink>
           ) : (
             <Knopf art="haupt" gross disabled>
-              {t("bild.weiter")}
+              <Kurztext kurz={t("allgemein.weiter")}>{t("bild.weiter")}</Kurztext>
             </Knopf>
           )}
         </>
       }
     >
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-4 pb-4 sm:gap-8">
+        {laedt ? <p className="text-[1.1rem] font-semibold">{t("bild.wirdGeoeffnet")}</p> : null}
 
         {/* Dasselbe Foto wie neulich: die neue Fassung kommt zu den alten
             Ständen dazu, statt ein zweites Projekt aufzumachen. */}
@@ -124,8 +146,8 @@ export function BildAussuchen() {
 
              Kein Rahmen mehr um das Ganze: die Überschrift und die Linie
              darunter sagen schon, dass hier ein Abschnitt anfängt. */
-          <section className="flex flex-col gap-5">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-linie pb-4">
+          <section className="flex flex-col gap-4 sm:gap-5">
+            <div className="hidden flex-wrap items-center justify-between gap-4 border-b border-linie pb-4 sm:flex">
               <div>
                 <p className="text-[1.2rem] font-bold">{t("bild.wirdVerwendet")}</p>
                 <p className="text-[1.05rem] text-gedaempft">{bild.name}</p>
@@ -133,14 +155,14 @@ export function BildAussuchen() {
               {/* Ein Tipp, ein Dialog. Das alte Bild bleibt so lange stehen,
                   bis wirklich ein neues gewählt ist – wer den Dialog wieder
                   zumacht, steht nicht plötzlich ohne Bild da. */}
-              <Knopf art="neben" onClick={explorerOeffnen}>
+              <Knopf art="neben" onClick={explorerOeffnen} disabled={laedt}>
                 {t("bild.anderesWaehlen")}
               </Knopf>
             </div>
 
-            <div>
+            <div className="max-sm:hidden">
               <h2 className="text-[1.3rem] font-bold">{t("zuschnitt.titel")}</h2>
-              <p className="mt-1 max-w-[70ch] text-[1.05rem] text-gedaempft">
+              <p className="mt-1 max-w-[70ch] text-[1.05rem] text-gedaempft max-sm:hidden">
                 {t("zuschnitt.erklaerung")}
               </p>
             </div>
@@ -159,13 +181,17 @@ export function BildAussuchen() {
           </section>
         ) : null}
 
-        <section className="flex flex-col gap-4 border-t border-linie pt-7">
-          <h2 className="text-[1.3rem] font-bold">{t("bild.eigenesFoto")}</h2>
-          <p className="max-w-[60ch] text-[1.05rem] text-gedaempft">{t("bild.eigenesFotoText")}</p>
-          <Knopf art={bild ? "neben" : "haupt"} gross onClick={explorerOeffnen}>
-            {t("bild.fotoWaehlen")}
-          </Knopf>
-        </section>
+        {/* Nur solange kein Bild da ist. Danach steht „Anderes Bild" oben, und
+            derselbe Knopf zweimal auf einer Seite macht nur ratlos. */}
+        {bild || laedt ? null : (
+          <section className="flex flex-col gap-4">
+            <h2 className="text-[1.3rem] font-bold">{t("bild.eigenesFoto")}</h2>
+            <p className="max-w-[60ch] text-[1.05rem] text-gedaempft">{t("bild.eigenesFotoText")}</p>
+            <Knopf art="haupt" gross onClick={explorerOeffnen}>
+              {t("bild.fotoWaehlen")}
+            </Knopf>
+          </section>
+        )}
       </div>
     </Seite>
   );

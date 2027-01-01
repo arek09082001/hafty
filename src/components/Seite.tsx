@@ -1,6 +1,16 @@
 import type { ReactNode } from "react";
 
 /**
+ * Die Fußleiste auf dem Handy: alle Knöpfe in einer Zeile, und zusammen
+ * füllen sie die ganze Breite – so sind sie mit dem Daumen gut zu treffen.
+ * Untereinander gestapelt nahm die Leiste dort den halben Bildschirm.
+ */
+const FUSS_HANDY =
+  "max-sm:gap-2 max-sm:[&>a]:min-h-[56px] max-sm:[&>button]:min-h-[56px] max-sm:[&>a]:py-1 max-sm:[&>button]:py-1 " +
+  "max-sm:[&>a]:flex-auto max-sm:[&>a]:px-2 max-sm:[&>a]:text-[1.1rem] " +
+  "max-sm:[&>button]:flex-auto max-sm:[&>button]:px-2 max-sm:[&>button]:text-[1.1rem]";
+
+/**
  * Das Seitengerüst.
  * ---------------------------------------------------------------------------
  *
@@ -25,6 +35,7 @@ export function Seite({
   children,
   fuss,
   kopfEnde,
+  erklaerungNurBreit = false,
   dicht = false,
   ohneKopf = false,
   weit = false,
@@ -39,6 +50,8 @@ export function Seite({
    * die immer sichtbar sein soll, ohne einen eigenen Kasten zu brauchen.
    */
   kopfEnde?: ReactNode;
+  /** Den erklärenden Satz auf dem Handy weglassen, wo er den Inhalt verdrängt. */
+  erklaerungNurBreit?: boolean;
   dicht?: boolean;
   /**
    * Nur für `dicht`: gar keine sichtbare Kopfzeile.
@@ -63,7 +76,7 @@ export function Seite({
         {ohneKopf ? (
           <h1 className="sr-only">{titel}</h1>
         ) : (
-          <header className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-6 pt-3 pb-2">
+          <header className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-4 pt-3 pb-2 sm:px-6">
             <h1 className="text-[1.25rem] font-bold leading-tight">{titel}</h1>
             {kopfEnde}
           </header>
@@ -72,8 +85,8 @@ export function Seite({
         <div className="min-h-0 flex-1">{children}</div>
 
         {fuss ? (
-          <footer className="shrink-0 border-t border-linie bg-papier px-4 py-2">
-            <div className="flex flex-wrap items-center justify-between gap-3">{fuss}</div>
+          <footer className="shrink-0 border-t border-linie bg-papier px-4 py-1.5 sm:py-2">
+            <div className={`flex flex-wrap items-center justify-between gap-3 ${FUSS_HANDY}`}>{fuss}</div>
           </footer>
         ) : null}
       </div>
@@ -82,15 +95,23 @@ export function Seite({
 
   return (
     <div
-      className={`mx-auto flex w-full flex-1 flex-col gap-8 px-6 py-8 ${
+      className={`mx-auto flex w-full flex-1 flex-col gap-4 px-4 pt-4 sm:gap-8 sm:px-6 sm:pt-8 ${
+        fuss ? "" : "pb-8"
+      } ${
         weit ? "max-w-[1600px]" : "max-w-[1100px]"
       }`}
     >
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         <div>
-          <h1 className="text-[1.9rem] font-bold leading-tight">{titel}</h1>
+          <h1 className="text-[1.5rem] font-bold sm:text-[1.9rem] leading-tight">{titel}</h1>
           {erklaerung ? (
-            <p className="mt-2 max-w-[62ch] text-[1.05rem] text-gedaempft">{erklaerung}</p>
+            <p
+              className={`mt-2 max-w-[62ch] text-[1.05rem] text-gedaempft ${
+                erklaerungNurBreit ? "max-sm:hidden" : ""
+              }`}
+            >
+              {erklaerung}
+            </p>
           ) : null}
         </div>
         {kopfEnde}
@@ -99,8 +120,8 @@ export function Seite({
       <div className="flex-1">{children}</div>
 
       {fuss ? (
-        <footer className="sticky bottom-0 -mx-6 border-t border-linie bg-papier px-6 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">{fuss}</div>
+        <footer className="sticky bottom-0 z-10 -mx-4 border-t border-linie bg-papier px-4 py-1.5 sm:-mx-6 sm:px-6 sm:py-4">
+          <div className={`flex flex-wrap items-center justify-between gap-4 ${FUSS_HANDY}`}>{fuss}</div>
         </footer>
       ) : null}
     </div>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Seite } from "@/components/Seite";
 import { Abschnitt } from "@/components/Abschnitt";
-import { Knopf, KnopfLink } from "@/components/Knopf";
+import { Knopf, KnopfLink, Kurztext } from "@/components/Knopf";
 import { Hinweis } from "@/components/Hinweis";
 import { Dialog } from "@/components/Dialog";
 import { Glaettungsregler } from "@/components/Glaettungsregler";
@@ -1566,11 +1566,11 @@ export function MusterAnsehen() {
         type="button"
         onClick={zuruecknehmen}
         disabled={!vorschau && !kannRueckgaengig}
-        className="flex min-h-[72px] items-center gap-3 rounded-xl border-2 border-hauptaktion bg-white px-5 py-2 text-left text-hauptaktion shadow-[0_2px_10px_rgba(0,0,0,0.15)] hover:bg-gewaehlt active:translate-y-[1px] disabled:cursor-not-allowed disabled:border-linie disabled:text-gedaempft disabled:shadow-none disabled:hover:bg-white"
+        className="flex min-h-[56px] items-center gap-3 rounded-xl border-2 border-hauptaktion bg-white px-4 sm:min-h-[72px] sm:px-5 py-1 text-left text-hauptaktion shadow-[0_2px_10px_rgba(0,0,0,0.15)] hover:bg-gewaehlt active:translate-y-[1px] disabled:cursor-not-allowed disabled:border-linie disabled:text-gedaempft disabled:shadow-none disabled:hover:bg-white"
       >
         <Bogenpfeil />
         <span>
-          <span className="block text-[1.3rem] leading-tight font-bold">
+          <span className="block text-[1.1rem] leading-tight font-bold sm:text-[1.3rem]">
             {t("editor.rueckgaengig")}
           </span>
           {zurueckWas ? (
@@ -1591,6 +1591,28 @@ export function MusterAnsehen() {
     </>
   );
 
+  // Breit schweben sie mit über der Leinwand. Auf dem Handy verdeckten sie dort
+  // ein Drittel des Musters und stehen deshalb darunter.
+  const ansichtSchalter = (
+    <>
+      <Sichtknopf onClick={() => setMitStichen((a) => !a)} gedrueckt={mitStichen}>
+        {mitStichen ? t("editor.sticheAus") : t("editor.sticheAn")}
+      </Sichtknopf>
+      {/* Gitter und Symbole werden auch über der Stickansicht
+          gezeichnet – beides ist das, wonach abgezählt wird. Ihre
+          Schalter bleiben deshalb überall bedienbar. */}
+      <Sichtknopf onClick={() => setMitSymbolen((a) => !a)} gedrueckt={mitSymbolen}>
+        {mitSymbolen ? t("editor.symboleAus") : t("editor.symboleAn")}
+      </Sichtknopf>
+      <Sichtknopf
+        onClick={() => setMitLinien((a) => !a)}
+        gedrueckt={!mitLinien}
+      >
+        {mitLinien ? t("editor.gitterAus") : t("editor.gitterAn")}
+      </Sichtknopf>
+    </>
+  );
+
   return (
     <Seite
       dicht
@@ -1602,7 +1624,7 @@ export function MusterAnsehen() {
            am Knopf. Die Zeile darunter fehlte dem Muster. */
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <KnopfLink art="neben" klein href="/schritt/einstellungen">
+            <KnopfLink art="neben" klein href="/schritt/einstellungen" className="max-sm:hidden">
               {t("editor.einSchrittZurueck")}
             </KnopfLink>
             {/* Schmal liegt die Leinwand über der Bedienung und rollt weg;
@@ -1618,7 +1640,7 @@ export function MusterAnsehen() {
               if (vorschau) vorschauFestschreiben();
             }}
           >
-            {t("editor.weiterDrucken")}
+            <Kurztext kurz={t("allgemein.weiter")}>{t("editor.weiterDrucken")}</Kurztext>
           </KnopfLink>
         </>
       }
@@ -1669,7 +1691,7 @@ export function MusterAnsehen() {
             breite: String(muster.breite),
             hoehe: String(muster.hoehe),
           })}
-          className="h-[48vh] shrink-0 lg:h-auto lg:shrink"
+          className="h-[62svh] shrink-0 lg:h-auto lg:shrink"
         >
           {/* Die Knöpfe für die Ansicht schweben über der Leinwand, unten
               links. Als eigene Zeile über dem Bild haben sie achtzig Punkte
@@ -1683,28 +1705,14 @@ export function MusterAnsehen() {
               {zurueckKnoepfe}
             </div>
             <div className="pointer-events-auto flex flex-wrap gap-1 rounded-lg border border-linie bg-white/95 p-1 shadow-[0_2px_10px_rgba(0,0,0,0.12)]">
-              <Sichtknopf onClick={ansicht.kleiner} disabled={!ansicht.kannKleiner}>
-                {t("editor.kleiner")}
+              <Sichtknopf onClick={ansicht.kleiner} name={t("editor.kleiner")} disabled={!ansicht.kannKleiner}>
+                <Kurztext kurz="−">{t("editor.kleiner")}</Kurztext>
               </Sichtknopf>
-              <Sichtknopf onClick={ansicht.groesser} disabled={!ansicht.kannGroesser}>
-                {t("editor.groesser")}
+              <Sichtknopf onClick={ansicht.groesser} name={t("editor.groesser")} disabled={!ansicht.kannGroesser}>
+                <Kurztext kurz="+">{t("editor.groesser")}</Kurztext>
               </Sichtknopf>
               <Sichtknopf onClick={ansicht.ganzZeigen}>{t("editor.allesZeigen")}</Sichtknopf>
-              <Sichtknopf onClick={() => setMitStichen((a) => !a)} gedrueckt={mitStichen}>
-                {mitStichen ? t("editor.sticheAus") : t("editor.sticheAn")}
-              </Sichtknopf>
-              {/* Gitter und Symbole werden auch über der Stickansicht
-                  gezeichnet – beides ist das, wonach abgezählt wird. Ihre
-                  Schalter bleiben deshalb überall bedienbar. */}
-              <Sichtknopf onClick={() => setMitSymbolen((a) => !a)} gedrueckt={mitSymbolen}>
-                {mitSymbolen ? t("editor.symboleAus") : t("editor.symboleAn")}
-              </Sichtknopf>
-              <Sichtknopf
-                onClick={() => setMitLinien((a) => !a)}
-                gedrueckt={!mitLinien}
-              >
-                {mitLinien ? t("editor.gitterAus") : t("editor.gitterAn")}
-              </Sichtknopf>
+              <div className="contents max-sm:hidden">{ansichtSchalter}</div>
             </div>
           </div>
         </Arbeitsflaeche>
@@ -1721,6 +1729,9 @@ export function MusterAnsehen() {
             heran. Schmal darf sie deshalb nicht schrumpfen: sie bekommt ihre
             volle Höhe, und gerollt wird im Rahmen darum. */}
         <aside className="flex shrink-0 flex-col border-t border-linie bg-white lg:min-h-0 lg:shrink lg:border-t-0 lg:border-l">
+          <div className="grid grid-cols-3 gap-1.5 border-b border-linie px-4 py-1.5 sm:hidden">
+            {ansichtSchalter}
+          </div>
           {vorschau ? (
             /* Solange ein Stück eingesetzt wird, verdrängt es alles andere –
                es gibt dann genau eine Sache zu tun. */
@@ -2320,11 +2331,14 @@ function Bogenpfeil() {
  */
 function Sichtknopf({
   onClick,
+  name,
   disabled,
   gedrueckt,
   children,
 }: {
   onClick: () => void;
+  /** Für Vorleseprogramme, wenn nur ein Zeichen auf dem Knopf steht. */
+  name?: string;
   disabled?: boolean;
   gedrueckt?: boolean;
   children: ReactNode;
@@ -2334,8 +2348,9 @@ function Sichtknopf({
       type="button"
       onClick={onClick}
       disabled={disabled}
+      aria-label={name}
       aria-pressed={gedrueckt}
-      className={`min-h-[36px] rounded-md border px-2 text-[0.75rem] leading-tight font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`min-h-[36px] max-sm:min-h-[44px] max-sm:min-w-[44px] rounded-md border px-2 text-[0.75rem] leading-tight font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
         gedrueckt
           ? "border-hauptaktion bg-gewaehlt text-hauptaktion hover:bg-gewaehlt-tief"
           : "border-linie bg-white hover:bg-hinweis"

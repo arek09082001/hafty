@@ -117,7 +117,7 @@ export function MeineGarne() {
           <KnopfLink art="neben" href="/schritt/muster">
             {t("garne.zurueckMuster")}
           </KnopfLink>
-          <span className="text-[1.1rem] font-semibold">
+          <span className="text-[1.1rem] font-semibold max-sm:hidden">
             {meine.length === 0
               ? t("garne.keinsEingetragen")
               : t("garne.eingetragen", { anzahl: zahl(meine.length) })}

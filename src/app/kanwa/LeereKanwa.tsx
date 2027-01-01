@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Kopfzeile } from "@/components/Kopfzeile";
 import { Seite } from "@/components/Seite";
-import { Knopf, KnopfLink } from "@/components/Knopf";
+import { Knopf, KnopfLink, Kurztext } from "@/components/Knopf";
 import { Hinweis } from "@/components/Hinweis";
 import { Zahlenwahl } from "@/components/Zahlenwahl";
 import { useMeldungen } from "@/components/Meldungen";
@@ -68,15 +68,19 @@ export function LeereKanwa() {
           fuss={
             <>
               <KnopfLink art="neben" href="/">
-                {t("kanwa.zurueck")}
+                <Kurztext kurz={t("allgemein.zurueck")}>{t("kanwa.zurueck")}</Kurztext>
               </KnopfLink>
               <Knopf art="haupt" gross onClick={anlegen} disabled={laeuft || zuGross}>
-                {laeuft ? t("kanwa.wirdAngelegt") : t("kanwa.anlegen")}
+                {laeuft ? (
+                  t("kanwa.wirdAngelegt")
+                ) : (
+                  <Kurztext kurz={t("kanwa.anlegenKurz")}>{t("kanwa.anlegen")}</Kurztext>
+                )}
               </Knopf>
             </>
           }
         >
-          <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
+          <div className="grid grid-cols-1 gap-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
             <div className="flex flex-col gap-9">
               <div className="flex flex-col gap-3">
                 <label htmlFor="kanwaname" className="text-[1.2rem] font-semibold">
@@ -87,7 +91,7 @@ export function LeereKanwa() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder={t("kanwa.namePlatzhalter")}
-                  className="min-h-[60px] max-w-[32rem] rounded-xl border-2 border-tinte bg-white px-4 text-[1.15rem]"
+                  className="min-h-[60px] w-full max-w-[32rem] rounded-xl border-2 border-tinte bg-white px-4 text-[1.15rem]"
                 />
                 <p className="max-w-[60ch] text-[1rem] text-gedaempft">{t("kanwa.nameHinweis")}</p>
               </div>

@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Kopfzeile } from "@/components/Kopfzeile";
 import { Seite } from "@/components/Seite";
-import { Knopf, KnopfLink } from "@/components/Knopf";
+import { Knopf, KnopfLink, Kurztext } from "@/components/Knopf";
+import { FotoKnopf } from "@/components/FotoKnopf";
 import { Hinweis } from "@/components/Hinweis";
 import { Dialog } from "@/components/Dialog";
 import { Musterangaben, Musterbild, MusterLoeschen } from "@/components/Musterbild";
@@ -169,14 +170,12 @@ export function MusterVerwalten() {
           fuss={
             <>
               <KnopfLink art="neben" href="/">
-                {t("verwalten.zurueck")}
+                <Kurztext kurz={t("allgemein.zurueck")}>{t("verwalten.zurueck")}</Kurztext>
               </KnopfLink>
-              <KnopfLink art="neben" href="/kanwa">
+              <KnopfLink art="neben" href="/kanwa" className="max-sm:hidden">
                 {t("start.leereKanwa")}
               </KnopfLink>
-              <KnopfLink art="haupt" href="/schritt/bild?neu=1">
-                {t("start.neuesBild")}
-              </KnopfLink>
+              <FotoKnopf kurz />
             </>
           }
         >
@@ -215,7 +214,7 @@ export function MusterVerwalten() {
                       type="button"
                       onClick={() => setFilterWahl(f.wert)}
                       aria-pressed={f.wert === filter.wert}
-                      className={`min-h-[56px] rounded-xl border-2 px-5 text-[1.05rem] font-semibold ${
+                      className={`min-h-[48px] rounded-xl border-2 px-3 text-[0.95rem] font-semibold sm:min-h-[56px] sm:px-5 sm:text-[1.05rem] ${
                         f.wert === filter.wert
                           ? "border-hauptaktion bg-gewaehlt hover:bg-gewaehlt-tief"
                           : "border-linie bg-white hover:bg-hinweis"
