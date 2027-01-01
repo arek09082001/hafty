@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Seite } from "@/components/Seite";
 import { Abschnitt } from "@/components/Abschnitt";
-import { Knopf, KnopfLink } from "@/components/Knopf";
+import { Knopf, KnopfLink, Kurztext } from "@/components/Knopf";
 import { Hinweis } from "@/components/Hinweis";
 import { Dialog } from "@/components/Dialog";
 import { Glaettungsregler } from "@/components/Glaettungsregler";
@@ -1566,11 +1566,11 @@ export function MusterAnsehen() {
         type="button"
         onClick={zuruecknehmen}
         disabled={!vorschau && !kannRueckgaengig}
-        className="flex min-h-[72px] items-center gap-3 rounded-xl border-2 border-hauptaktion bg-white px-5 py-2 text-left text-hauptaktion shadow-[0_2px_10px_rgba(0,0,0,0.15)] hover:bg-gewaehlt active:translate-y-[1px] disabled:cursor-not-allowed disabled:border-linie disabled:text-gedaempft disabled:shadow-none disabled:hover:bg-white"
+        className="flex min-h-[60px] items-center gap-3 rounded-xl border-2 border-hauptaktion bg-white px-4 sm:min-h-[72px] sm:px-5 py-2 text-left text-hauptaktion shadow-[0_2px_10px_rgba(0,0,0,0.15)] hover:bg-gewaehlt active:translate-y-[1px] disabled:cursor-not-allowed disabled:border-linie disabled:text-gedaempft disabled:shadow-none disabled:hover:bg-white"
       >
         <Bogenpfeil />
         <span>
-          <span className="block text-[1.3rem] leading-tight font-bold">
+          <span className="block text-[1.1rem] leading-tight font-bold sm:text-[1.3rem]">
             {t("editor.rueckgaengig")}
           </span>
           {zurueckWas ? (
@@ -1602,7 +1602,7 @@ export function MusterAnsehen() {
            am Knopf. Die Zeile darunter fehlte dem Muster. */
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <KnopfLink art="neben" klein href="/schritt/einstellungen">
+            <KnopfLink art="neben" klein href="/schritt/einstellungen" className="max-sm:hidden">
               {t("editor.einSchrittZurueck")}
             </KnopfLink>
             {/* Schmal liegt die Leinwand über der Bedienung und rollt weg;
@@ -1618,7 +1618,7 @@ export function MusterAnsehen() {
               if (vorschau) vorschauFestschreiben();
             }}
           >
-            {t("editor.weiterDrucken")}
+            <Kurztext kurz={t("allgemein.weiter")}>{t("editor.weiterDrucken")}</Kurztext>
           </KnopfLink>
         </>
       }
@@ -1669,7 +1669,7 @@ export function MusterAnsehen() {
             breite: String(muster.breite),
             hoehe: String(muster.hoehe),
           })}
-          className="h-[48vh] shrink-0 lg:h-auto lg:shrink"
+          className="h-[54svh] shrink-0 lg:h-auto lg:shrink"
         >
           {/* Die Knöpfe für die Ansicht schweben über der Leinwand, unten
               links. Als eigene Zeile über dem Bild haben sie achtzig Punkte

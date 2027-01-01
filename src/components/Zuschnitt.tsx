@@ -205,6 +205,10 @@ export function Zuschnitt({
        den Rahmen und desto besser sieht man, was man zuschneidet. */
     <div className="grid gap-6 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)] lg:items-start">
       {/* --- Das Bild mit dem Rahmen --------------------------------------- */}
+      {/* Schmal ist das Bild höchstens halb so hoch wie der Bildschirm: auf
+          ihm zieht der Finger den Rahmen und blättert nicht. Füllte ein
+          hochkantes Handyfoto den ganzen Schirm, käme man nicht mehr daran
+          vorbei. */}
       {/* overflow-hidden ist wichtig: der Schleier um den Rahmen entsteht aus
           einem sehr weiten Schlagschatten. Ohne diese Klammer legt er sich
           über die ganze Seite statt nur über das Bild.
@@ -213,7 +217,7 @@ export function Zuschnitt({
           Rahmen und Anfassern einzeln: so bleibt der Finger auch dann am
           Rahmen, wenn er beim Ziehen über den Bildrand hinausrutscht. */}
       <div
-        className="relative w-full touch-none overflow-hidden rounded-xl select-none"
+        className="relative mx-auto w-fit max-w-full touch-none overflow-hidden rounded-xl select-none lg:w-full"
         onPointerDown={zeigerRunter}
         onPointerMove={zeigerBewegt}
         onPointerUp={zeigerHoch}
@@ -227,7 +231,7 @@ export function Zuschnitt({
           ref={bildRef}
           src={bildUrl}
           alt={t("zuschnitt.bildBeschriftung")}
-          className="block w-full cursor-crosshair rounded-xl border border-linie"
+          className="block max-h-[46svh] max-w-full cursor-crosshair rounded-xl border border-linie lg:max-h-none lg:w-full"
           draggable={false}
         />
         {/* Was wegfällt, liegt unter einem Schleier – so ist auf einen Blick

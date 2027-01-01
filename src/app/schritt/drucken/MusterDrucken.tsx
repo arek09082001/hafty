@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Seite } from "@/components/Seite";
 import { Abschnitt } from "@/components/Abschnitt";
-import { Knopf, KnopfLink } from "@/components/Knopf";
+import { Knopf, KnopfLink, Kurztext } from "@/components/Knopf";
 import { Hinweis } from "@/components/Hinweis";
 import { Legende } from "@/components/Legende";
 import { Zahlenwahl } from "@/components/Zahlenwahl";
@@ -253,7 +253,7 @@ export function MusterDrucken() {
       fuss={
         <>
           <KnopfLink art="neben" href="/schritt/muster">
-            {t("druck.zurueckMuster")}
+            <Kurztext kurz={t("allgemein.zurueck")}>{t("druck.zurueckMuster")}</Kurztext>
           </KnopfLink>
           <Knopf art="haupt" gross onClick={drucken} disabled={laeuft}>
             {t(laeuft ? "druck.wirdVorbereitet" : bereich ? "druck.knopfFragment" : "druck.knopf")}

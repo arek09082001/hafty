@@ -62,7 +62,7 @@ export function Garnwahl({
             onChange={(e) => setSuche(e.target.value)}
             inputMode="search"
             placeholder={t("garne.suchePlatzhalter")}
-            className="min-h-[60px] flex-1 rounded-xl border-2 border-tinte bg-white px-4 text-[1.15rem]"
+            className="min-h-[60px] min-w-[12rem] flex-1 rounded-xl border-2 border-tinte bg-white px-4 text-[1.15rem]"
           />
           {suche !== "" ? (
             <Knopf art="neben" onClick={() => setSuche("")}>

@@ -67,13 +67,13 @@ export function Fortschritt() {
       aria-label={t("schritt.fortschritt")}
       className="shrink-0 border-b border-linie bg-white"
     >
-      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2 px-4 py-1">
+      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-2 px-3 py-1 sm:gap-2 sm:px-4">
         {/* Schmal nimmt die Schrittzeile die volle Breite, damit „Meine
             Garne" und die Sprachwahl darunter rutschen. Vorher teilten sie
             sich die Zeile: für die vier Schritte blieben zweihundert Punkte,
             sie brachen untereinander um und die Beschriftung lag unter dem
             Garn-Link. */}
-        <ol className="flex w-full min-w-0 flex-wrap items-stretch gap-1 lg:w-auto lg:flex-1">
+        <ol className="flex w-full min-w-0 items-stretch gap-1 sm:flex-wrap lg:w-auto lg:flex-1">
         {SCHRITTE.map((schritt, i) => {
           const erledigt = i < aktuell;
           const jetzt = i === aktuell;
@@ -94,7 +94,7 @@ export function Fortschritt() {
                 {i + 1}
               </span>
               <span
-                className={`text-left text-[0.85rem] font-semibold leading-tight ${
+                className={`min-w-0 text-left text-[0.85rem] font-semibold leading-tight ${
                   jetzt ? "" : "sr-only lg:not-sr-only"
                 }`}
               >
@@ -108,7 +108,7 @@ export function Fortschritt() {
           // Leiste auf jeder der vier Seiten anders hoch, und der Inhalt
           // darunter spränge beim Weiterblättern.
           const stil =
-            "flex min-h-[52px] flex-1 items-center gap-2 rounded-xl px-2 py-0.5 " +
+            "flex min-h-[52px] flex-1 items-center gap-2 rounded-xl px-1 py-0.5 sm:px-2 " +
             (jetzt ? "bg-hinweis" : "");
 
           return (

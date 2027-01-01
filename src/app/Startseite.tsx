@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Kopfzeile } from "@/components/Kopfzeile";
 import { Seite } from "@/components/Seite";
 import { Knopf, KnopfLink } from "@/components/Knopf";
+import { FotoKnopf } from "@/components/FotoKnopf";
 import { Hinweis } from "@/components/Hinweis";
 import { MusterLoeschen } from "@/components/Musterbild";
 import { useMeldungen } from "@/components/Meldungen";
@@ -88,24 +89,19 @@ export function Startseite() {
         <Seite
           titel={t("start.titel")}
           erklaerung={t("start.erklaerung")}
+          erklaerungNurBreit
           weit
           kopfEnde={<Sicherungszeichen />}
           fuss={
             <>
-              <span className="text-[1.05rem] text-gedaempft">{t("start.fussHinweis")}</span>
+              <span className="text-[1.05rem] text-gedaempft max-sm:hidden">{t("start.fussHinweis")}</span>
               {/* Ein Muster muss nicht aus einem Foto entstehen: wer ein
                   Alphabet oder eine Bordüre sticken will, fängt mit leerem
                   Stoff an und setzt seine Motive selbst. */}
-              <KnopfLink art="neben" href="/kanwa">
+              <KnopfLink art="neben" href="/kanwa" className="max-sm:hidden">
                 {t("start.leereKanwa")}
               </KnopfLink>
-              {/* „neu=1": Schritt 1 fängt leer an. Ohne die Marke stünde
-                  dort das zuletzt bearbeitete Bild – der Arbeitsstand wird
-                  beim Öffnen ja zurückgeholt –, und wer ein neues Foto
-                  wollte, wäre wieder in seinem alten Projekt gelandet. */}
-              <KnopfLink art="haupt" gross href="/schritt/bild?neu=1">
-                {t("start.neuesBild")}
-              </KnopfLink>
+              <FotoKnopf gross />
             </>
           }
         >
@@ -162,7 +158,7 @@ export function Startseite() {
                         </span>
                       )}
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[1.1rem] font-bold">
+                        <span className="line-clamp-2 text-[1.1rem] font-bold [overflow-wrap:anywhere]">
                           {projekt.name || t("start.ohneNamen")}
                         </span>
                         <span className="mt-1 block text-[1rem] text-gedaempft">
@@ -228,6 +224,13 @@ export function Startseite() {
               </ul>
             </section>
           )}
+          {/* Auf dem Handy gehört die Fußleiste allein dem Foto; die leere
+              Kanwa steht dort am Ende der Liste. */}
+          <div className="mt-6 pb-4 sm:hidden">
+            <KnopfLink art="neben" href="/kanwa" className="w-full">
+              {t("start.leereKanwa")}
+            </KnopfLink>
+          </div>
         </Seite>
       </main>
 

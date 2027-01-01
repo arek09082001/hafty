@@ -69,6 +69,17 @@ eine einzige Umgebungsvariable. Wer die Sicherung im Internet möchte, richtet
 sie zusätzlich ein – wie, steht unter „Sicherung im Internet" und in
 `.env.example`.
 
+## Auf dem Handy
+
+Die Fotos kommen vom Handy, also ist der Weg dorthin so kurz wie möglich:
+**ein Tipp auf „Wybierz nowe zdjęcie" öffnet die Galerie**, danach steht das
+Bild schon in Schritt 1 (`src/components/FotoKnopf.tsx`, `src/lib/foto.ts`).
+Fotos mit mehr als 4000 Bildpunkten Kantenlänge werden dabei verkleinert.
+
+Unter 640 Punkten Breite steht in der Fußleiste eine einzige Zeile Knöpfe mit
+kurzer Beschriftung, und Erklärungen weichen dort, wo sie den Inhalt
+verdrängen.
+
 ## Ohne Internet
 
 Die App ist eine PWA. Im Browser erscheint ein Knopf zum Installieren

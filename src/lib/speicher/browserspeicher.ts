@@ -24,6 +24,8 @@ import type { Platzierung } from "@/lib/muster/platzierung";
 const DATENBANK = "stickmuster";
 const AUSGABE = 3;
 const LADEN = "arbeit";
+/** Hier wartet auch ein eben ausgesuchtes Foto auf Schritt 1 (siehe lib/foto.ts). */
+export const LADEN_ARBEIT = LADEN;
 const SCHLUESSEL = "aktuell";
 
 /** Die weiteren Läden derselben Datenbank. */

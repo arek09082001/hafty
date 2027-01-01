@@ -19,6 +19,8 @@
 export const TEXTE = {
   // --- Ogólne --------------------------------------------------------------
   "allgemein.abbrechen": "Anuluj",
+  "allgemein.zurueck": "Wróć",
+  "allgemein.weiter": "Dalej",
   "allgemein.behalten": "Zachowaj",
   "allgemein.jaLoeschen": "Tak, usuń",
   "allgemein.meldungSchliessen": "Zamknij komunikat",
@@ -41,6 +43,7 @@ export const TEXTE = {
   "bild.ausgewaehlt": "Wybrane: {name}",
   "bild.nochKeins": "Nie wybrano jeszcze zdjęcia.",
   "bild.weiter": "Dalej do rozmiaru i kolorów",
+  "bild.wirdGeoeffnet": "Otwieram zdjęcie …",
   "bild.wirdVerwendet": "To zdjęcie zostanie użyte",
   "bild.anderesWaehlen": "Wybierz inne zdjęcie",
   "bild.eigenesFoto": "Własne zdjęcie",
@@ -50,7 +53,7 @@ export const TEXTE = {
   "bild.fehlerKeinBild":
     "To nie był plik ze zdjęciem. Proszę wybrać zdjęcie, na przykład plik kończący się na .jpg albo .png.",
   "bild.fehlerZuGross":
-    "To zdjęcie jest bardzo duże. Proszę wybrać mniejsze – do mniej więcej 25 megabajtów jest dobrze.",
+    "To zdjęcie jest bardzo duże. Proszę wybrać mniejsze – do mniej więcej 60 megabajtów jest dobrze.",
   "bild.fehlerNichtLesbar":
     "Nie udało się otworzyć tego zdjęcia. Proszę wybrać inne, najlepiej w formacie JPG albo PNG.",
 

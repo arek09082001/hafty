@@ -60,6 +60,20 @@ export function Knopf({
   );
 }
 
+/**
+ * Beschriftung, die auf dem Handy kürzer ist. Dort passen „Zurück" und die
+ * Hauptaktion nur so nebeneinander; ausgeschrieben brachen sie um, und die
+ * Fußleiste nahm den halben Bildschirm.
+ */
+export function Kurztext({ kurz, children }: { kurz: string; children: ReactNode }) {
+  return (
+    <>
+      <span className="sm:hidden">{kurz}</span>
+      <span className="hidden sm:inline">{children}</span>
+    </>
+  );
+}
+
 type KnopfLinkProps = ComponentProps<typeof Link> & {
   art?: KnopfArt;
   gross?: boolean;

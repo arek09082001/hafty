@@ -1,8 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Knopf } from "./Knopf";
+import { Knopf, Kurztext } from "./Knopf";
 import { useSprache } from "@/lib/sprache/SprachProvider";
+
+/** Auf dem Handy „−" und „+" statt der Wörter: so steht alles in einer Zeile. */
+const HANDY = "max-sm:min-h-[64px] max-sm:min-w-[56px] max-sm:px-2 max-sm:text-[1.6rem]";
 
 /**
  * Eine Zahl einstellen – mit zwei großen Knöpfen **und** einem Eingabefeld.
@@ -81,16 +84,17 @@ export function Zahlenwahl({
       <label htmlFor={feldId} className="text-[1.2rem] font-semibold">
         {beschriftung}
       </label>
-      <div className={`flex flex-wrap items-center ${einheit ? "gap-4" : "gap-3"}`}>
+      <div className={`flex flex-wrap items-center ${einheit ? "gap-2 sm:gap-4" : "gap-3"}`}>
         <Knopf
           art="neben"
+          className={HANDY}
           onClick={() => onAendern(begrenzen(wert - stufe(wert - 1)))}
           disabled={gesperrt || wert <= min}
           aria-label={t("einst.wenigerVon", { was: beschriftung })}
         >
-          {t("einst.weniger")}
+          <Kurztext kurz="−">{t("einst.weniger")}</Kurztext>
         </Knopf>
-        <div className="flex min-h-[64px] items-center gap-2 rounded-xl border-2 border-tinte bg-white px-4">
+        <div className="flex min-h-[64px] items-center gap-1 rounded-xl border-2 border-tinte bg-white px-1.5 sm:gap-2 sm:px-4">
           <input
             id={feldId}
             value={getippt}
@@ -109,21 +113,22 @@ export function Zahlenwahl({
             enterKeyHint="done"
             autoComplete="off"
             aria-describedby={einheit ? `${feldId}-einheit` : undefined}
-            className={`${einheit ? "w-[5ch]" : "w-[3ch]"} bg-transparent py-2 text-center text-[1.5rem] font-bold outline-none`}
+            className={`${einheit ? "w-[3.2ch] sm:w-[5ch]" : "w-[3ch]"} bg-transparent py-2 text-center text-[1.5rem] font-bold outline-none`}
           />
           {einheit ? (
-            <span id={`${feldId}-einheit`} className="text-[1.2rem] font-semibold">
+            <span id={`${feldId}-einheit`} className="text-[1rem] font-semibold sm:text-[1.2rem]">
               {einheit}
             </span>
           ) : null}
         </div>
         <Knopf
           art="neben"
+          className={HANDY}
           onClick={() => onAendern(begrenzen(wert + stufe(wert)))}
           disabled={gesperrt || wert >= max}
           aria-label={t("einst.mehrVon", { was: beschriftung })}
         >
-          {t("einst.mehr")}
+          <Kurztext kurz="+">{t("einst.mehr")}</Kurztext>
         </Knopf>
       </div>
       <p className="text-[0.95rem] text-gedaempft">
