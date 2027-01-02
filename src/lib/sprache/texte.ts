@@ -324,6 +324,60 @@ export const TEXTE = {
   "legende.anderesGarn": "Inna nitka",
   "legende.anderesGarnFuer": "Inna nitka zamiast {garn}",
 
+  "kibild.abschnitt": "Zmień wzór z pomocą AI",
+  "kibild.abschnittText":
+    "AI dostaje cały wzór jako obraz i coś w nim dodaje, zmienia albo usuwa. Reszta ściegów zostaje taka, jaka jest.",
+  "kibild.oeffnen": "Zmień cały wzór z AI",
+  "kibild.hierOeffnen": "Zmień to miejsce z AI",
+  "kibild.titel": "Zmień wzór z pomocą AI",
+  "kibild.titelHier": "Zmień zaznaczone miejsce z pomocą AI",
+  "kibild.schritt1": "1. Co ma się zmienić?",
+  "kibild.platzhalter": "na przykład: dodaj czerwony kwiat w lewym dolnym rogu",
+  "kibild.schritt2": "2. Wysłać wzór do aplikacji AI",
+  "kibild.verschicken": "Wyślij obraz wzoru",
+  "kibild.geteilt":
+    "Polecenie też jest skopiowane. W aplikacji AI proszę je wkleić pod obrazem i wysłać. Gotowy obraz zapisać i wrócić tutaj.",
+  "kibild.gespeichert":
+    "Obraz „wzor.png” jest zapisany w pobranych plikach, a polecenie skopiowane. Proszę w aplikacji AI dodać ten obraz, wkleić polecenie i wysłać. Gotowy obraz zapisać i wrócić tutaj.",
+  "kibild.nochmalKopieren": "Skopiuj polecenie jeszcze raz",
+  "kibild.schritt3": "3. Wrócić tutaj z nowym obrazem",
+  "kibild.waehlen": "Wybierz zapisany obraz",
+  "kibild.einfuegen": "Wklej skopiowany obraz",
+  "kibild.rechnet": "Porównuję ze wzorem …",
+  "kibild.keinBildKopiert":
+    "Nie ma skopiowanego obrazu. Proszę zapisać obraz w aplikacji AI i dotknąć „Wybierz zapisany obraz”.",
+  "kibild.fremd":
+    "Ten obraz nie pasuje do tego wzoru. Proszę sprawdzić, czy to na pewno obraz od AI, albo poprosić AI jeszcze raz.",
+  "kibild.ergebnisTitel": "Tak będzie wyglądał wzór",
+  "kibild.vorher": "Przedtem",
+  "kibild.nachher": "Potem",
+  "kibild.geaendert":
+    "Zmieni się {anzahl} {anzahl|ścieg|ściegi|ściegów}. Reszta zostaje bez zmian.",
+  "kibild.allesNeu": "Teraz bierzemy wszystko z obrazu AI. Zmienią się też drobiazgi.",
+  "kibild.nichtsGeaendert":
+    "Nie widać żadnej zmiany. Proszę dotknąć „Więcej zmian” albo wybrać inny obraz.",
+  "kibild.weniger": "Mniej zmian",
+  "kibild.mehr": "Więcej zmian",
+  "kibild.uebernehmen": "Zmień wzór",
+  "kibild.anderesBild": "Wybierz inny obraz",
+  "kibild.fertig": "Wzór jest zmieniony. „Cofnij” przywraca poprzedni.",
+  // Wie „ki.aufgabe": geht an die KI und steht nirgends in der Oberfläche.
+  "kibild.aufgabe": `Zmień załączony obraz według mojego opisu na końcu. To wzór do haftu krzyżykowego: każdy mały kwadracik to jeden ścieg.
+
+Oddaj jeden gotowy obraz, bez tekstu i bez pytań. Jeśli czegoś brakuje w opisie, zdecyduj samodzielnie.
+
+Zasady:
+- Zmień tylko to, o co proszę. Cała reszta ma zostać dokładnie taka sama: te same kształty, kolory i położenie.
+- {stelle}
+- Zachowaj cały kadr, te same proporcje obrazu i białe marginesy, jeśli są. Niczego nie przycinaj, nie przesuwaj i nie powiększaj.
+- Nowe elementy narysuj w tym samym stylu, z małych jednokolorowych kwadracików tej samej wielkości. Wyraźne kształty, mało kolorów, bez rozmycia.
+- Nie dodawaj siatki, ramki, napisów ani podpisu.
+
+Mój opis: {wunsch}`,
+  "kibild.aufgabeStelle":
+    "Zmiana ma być w tym miejscu: od {links}% do {rechts}% szerokości obrazu (licząc od lewej) i od {oben}% do {unten}% wysokości (licząc od góry).",
+  "kibild.aufgabeUeberall": "Miejsce zmiany wynika z opisu.",
+
   "ki.oeffnen": "Nowy motyw od AI",
   "ki.hierZeichnen": "Nowy motyw od AI w tym miejscu",
   "ki.titel": "Nowy motyw od AI",
@@ -420,6 +474,7 @@ Mój opis: {wunsch}`,
   "staende.vorBildwechsel": "Zapamiętana przed zmianą zdjęcia",
   "staende.vorWechsel": "Zapamiętana przy zmianie wzoru",
   "staende.vorWiederherstellen": "Zapamiętana przed powrotem do innej wersji",
+  "staende.kiBild": "Zmienione przez AI",
   "staende.motivEingesetzt": "Wstawiony motyw",
 
   "garne.titel": "Moje nici",
@@ -673,6 +728,7 @@ Mój opis: {wunsch}`,
   "editor.farbeErsetzt": "{alt} → {neu} ({anzahl} {anzahl|ścieg|ściegi|ściegów})",
   "editor.keineAndereFarbe": "We wzorze nie ma innego koloru, na który dałoby się zamienić.",
   "editor.farbeStiche": "{anzahl} ściegów",
+  "schrittname.kiBild": "Zmiana od AI",
   "schrittname.farbeErsetzt": "Zamiana koloru",
 
   "editor.motivAngefasstTitel": "Wstawiony motyw",

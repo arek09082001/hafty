@@ -687,6 +687,24 @@ und die Sicherung im Internet hinweg (dort als `<stand>.motive.gz` neben dem
 Raster). Nur wenn das Raster selbst ein anderes wird – neue Größe, anderes
 Foto oder anderer Ausschnitt –, beginnt das Muster von vorn, ohne Motive.
 
+## Das ganze Muster von einer KI ändern lassen
+
+„Zmień cały wzór z AI" (Reiter „Wzór") und „Zmień to miejsce z AI" (bei einer
+Auswahl) geben das Muster als Bild samt Aufgabe an eine KI-App, die Bilder
+bearbeiten kann, und lesen das geänderte Bild wieder ein. Auf dem Handy geht
+das Bild über das Teilen-Menü, am Computer wird es gespeichert; die Aufgabe
+liegt dabei schon in der Zwischenablage.
+
+Eine Bild-KI malt immer alles neu. Deshalb wird das Zurückgekommene nicht
+übernommen, sondern **verglichen** (`src/lib/muster/kibild.ts`): ausgerichtet,
+der Farbstich abgezogen, und nur zusammenhängende Stellen, die wirklich anders
+sind, werden zu neuen Stichen. Alle übrigen bleiben, wie sie waren. War ein
+Bereich ausgewählt, zählen nur Änderungen, die ihn berühren.
+
+Vor dem Übernehmen stehen Vorher und Nachher da, mit „Mniej zmian" und
+„Więcej zmian"; die letzte Stufe nimmt das ganze Bild. Es ist ein einziger
+Schritt für „Cofnij".
+
 ## Ein neues Motiv von einer KI
 
 „Nowy motyw od AI" (unter „Gemerkt" und bei jeder Auswahl) lässt ein Motiv

@@ -12,6 +12,7 @@ import { Farbstreifen } from "@/components/Farbstreifen";
 import { Rechenfortschritt } from "@/components/Rechenfortschritt";
 import { Motivliste } from "@/components/Motivliste";
 import { KiMotiv } from "@/components/KiMotiv";
+import { KiBild } from "@/components/KiBild";
 import { Staendeleiste } from "@/components/Staendeleiste";
 import { Vergleich } from "@/components/Vergleich";
 import { Garnwahl } from "@/components/Garnwahl";
@@ -57,6 +58,7 @@ import {
 } from "@/lib/muster/raster";
 import { ausschnittUebernehmen, farbeAnhaengen } from "@/lib/muster/palette";
 import { zielbereich } from "@/lib/muster/kimotiv";
+import type { Aenderung } from "@/lib/muster/kibild";
 import {
   ausStapelNehmen,
   istVerdeckt,
@@ -236,6 +238,8 @@ export function MusterAnsehen() {
   const [motiveLaufen, setMotiveLaufen] = useState(true);
   /** Steht das Fenster offen, mit dem eine KI ein Motiv zeichnet? */
   const [kiOffen, setKiOffen] = useState(false);
+  /** Und das, mit dem sie das ganze Muster überarbeitet? */
+  const [kiBildOffen, setKiBildOffen] = useState(false);
   const [motivNameOffen, setMotivNameOffen] = useState(false);
   const [motivName, setMotivName] = useState("");
   const [motivZumLoeschen, setMotivZumLoeschen] = useState<Motiv | null>(null);
@@ -513,6 +517,7 @@ export function MusterAnsehen() {
     farbeDazuOffen ||
     farbeErsetzen !== null ||
     kiOffen ||
+    kiBildOffen ||
     motivNameOffen ||
     motivZumLoeschen !== null;
 
@@ -942,6 +947,15 @@ export function MusterAnsehen() {
     [paletteGezaehlt, farbeSicher, frischeNoch],
   );
 
+  /** Das Muster, wie es an die KI geht – mit frisch gezählten Farben. */
+  const kiVorlage = useMemo(
+    () =>
+      muster && raster
+        ? { breite: muster.breite, hoehe: muster.hoehe, raster, palette: paletteGezaehlt }
+        : null,
+    [muster, raster, paletteGezaehlt],
+  );
+
   /** Wie viele Felder bleiben frei, werden also nicht gestickt? */
   const freieStellen = useMemo(() => (raster ? freieFelder(raster) : 0), [raster]);
   /**
@@ -1337,6 +1351,17 @@ export function MusterAnsehen() {
       return;
     }
     mitFarbenEinsetzen(stueck, motiv.name);
+  };
+
+  /** Was die KI am Muster geändert hat, übernehmen – als **ein** Schritt. */
+  const kiBildUebernehmen = (aenderung: Aenderung) => {
+    if (!muster) return;
+    if (aenderung.palette !== muster.palette) paletteErsetzen(aenderung.palette);
+    felderAendern("schrittname.kiBild", aenderung.indizes, aenderung.werte);
+    setAuswahl(null);
+    tippsVergessen();
+    melden(t("kibild.fertig"), "erfolg");
+    window.setTimeout(() => void standAnlegen("staende.kiBild"), 0);
   };
 
   const mitFarbenEinsetzen = (
@@ -2033,6 +2058,7 @@ export function MusterAnsehen() {
                           setMotivNameOffen(true);
                         }}
                         onKiMotiv={() => setKiOffen(true)}
+                        onKiBild={() => setKiBildOffen(true)}
                         onAufheben={auswahlAufheben}
                       />
                       </>
@@ -2157,6 +2183,16 @@ export function MusterAnsehen() {
 
                 {bereich === "muster" ? (
                   <>
+                    <Abschnitt titel={t("kibild.abschnitt")} hinweis={t("kibild.abschnittText")}>
+                      <Knopf
+                        art="neben"
+                        klein
+                        className="w-full"
+                        onClick={() => setKiBildOffen(true)}
+                      >
+                        {t(hatAuswahl ? "kibild.hierOeffnen" : "kibild.oeffnen")}
+                      </Knopf>
+                    </Abschnitt>
                     {/* Die Maße standen früher oben in der Kopfzeile und haben
                         dort nur Platz gekostet: sie ändern sich beim Arbeiten
                         nicht. Hier stehen sie bei allem anderen, was das
@@ -2293,6 +2329,17 @@ export function MusterAnsehen() {
           hoehe="max-h-[40vh]"
         />
       </Dialog>
+
+      {kiVorlage ? (
+        <KiBild
+          offen={kiBildOffen}
+          vorlage={kiVorlage}
+          auswahl={auswahl}
+          garne={garne.length > 0 ? garne : alleGarne}
+          onFertig={kiBildUebernehmen}
+          onSchliessen={() => setKiBildOffen(false)}
+        />
+      ) : null}
 
       <KiMotiv
         offen={kiOffen}
