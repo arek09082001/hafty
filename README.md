@@ -687,6 +687,23 @@ und die Sicherung im Internet hinweg (dort als `<stand>.motive.gz` neben dem
 Raster). Nur wenn das Raster selbst ein anderes wird – neue Größe, anderes
 Foto oder anderer Ausschnitt –, beginnt das Muster von vorn, ohne Motive.
 
+## Ein neues Motiv von einer KI
+
+„Nowy motyw od AI" (unter „Gemerkt" und bei jeder Auswahl) lässt ein Motiv
+zeichnen, ohne dass die App selbst eine KI anspricht: sie legt eine fertige
+Aufgabe in die Zwischenablage, die Nutzerin fügt sie in der KI-App ihrer Wahl
+ein, kopiert die Antwort und fügt sie hier wieder ein. Damit braucht es keinen
+Schlüssel, keinen Server und kein Geld.
+
+In der Aufgabe stehen die Größe – die der Auswahl, sonst knapp die halbe
+kürzere Seite des Musters – und die Garnfarben, die häufigsten des Musters
+zuerst. Zurück kommt eine SVG-Zeichnung; `src/lib/muster/kimotiv.ts` rechnet
+daraus Stiche in echten Garnen. Danach ist es ein Motiv wie jedes andere: es
+liegt als Vorschau auf dem Muster und wird erst mit „Wstaw tutaj" eingesetzt.
+
+Die Antwort ist fremder Text und wird nur als Bild geladen, nie in die Seite
+eingebaut: Skripte darin laufen nicht.
+
 ## Die Werkzeuge und die Bedienspalte
 
 Die Werkzeuge stehen als Schiene an der Leinwand

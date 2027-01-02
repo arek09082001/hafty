@@ -324,6 +324,45 @@ export const TEXTE = {
   "legende.anderesGarn": "Inna nitka",
   "legende.anderesGarnFuer": "Inna nitka zamiast {garn}",
 
+  "ki.oeffnen": "Nowy motyw od AI",
+  "ki.hierZeichnen": "Nowy motyw od AI w tym miejscu",
+  "ki.titel": "Nowy motyw od AI",
+  "ki.schritt1": "1. Co ma być na obrazku?",
+  "ki.platzhalter": "na przykład: czerwony kwiat z dwoma listkami",
+  "ki.mikrofon": "Można też mówić: proszę dotknąć mikrofonu na klawiaturze.",
+  "ki.schritt2": "2. Skopiować polecenie i wkleić je w aplikacji AI",
+  "ki.kopieren": "Skopiuj polecenie",
+  "ki.kopiert":
+    "Skopiowane. Teraz proszę otworzyć aplikację AI, wkleić polecenie i je wysłać. Potem skopiować odpowiedź i wrócić tutaj.",
+  "ki.kopierenVonHand":
+    "Nie udało się skopiować samemu. Proszę dotknąć tekstu poniżej i go skopiować.",
+  "ki.schritt3": "3. Wrócić tutaj z odpowiedzią",
+  "ki.einfuegen": "Wklej odpowiedź",
+  "ki.einfuegenVonHand": "Proszę przytrzymać palec w tym polu i wybrać „Wklej”.",
+  "ki.verwenden": "Użyj tej odpowiedzi",
+  "ki.unbrauchbar":
+    "W skopiowanym tekście nie ma całego rysunku. Proszę w aplikacji AI dotknąć „Kopiuj” pod odpowiedzią i spróbować jeszcze raz.",
+  // Kein Text der Oberfläche, sondern die Aufgabe für die KI. Auf Polnisch,
+  // damit die Nutzerin dort in ihrer Sprache weiterreden kann. Ein
+  // schließendes svg-Zeichen darf hier nicht stehen: daran erkennt die App,
+  // dass versehentlich die Aufgabe statt der Antwort eingefügt wurde.
+  "ki.aufgabe": `Zaprojektuj JEDEN motyw do haftu krzyżykowego według mojego opisu na końcu.
+
+Odpowiedz wyłącznie jednym blokiem kodu z plikiem SVG. Bez wyjaśnień i bez pytań. Jeśli czegoś brakuje w opisie, zdecyduj samodzielnie.
+
+Zasady:
+- Pierwszy znacznik: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {breite} {hoehe}">
+- 1 jednostka = 1 krzyżyk. Pole ma {breite} krzyżyków szerokości i {hoehe} wysokości. Wypełnij motywem prawie całe pole i niczego nie ucinaj.
+- Używaj tylko: polygon, circle, ellipse, rect, path.
+- Tylko jednolite wypełnienia (atrybut fill). Bez gradientów, przezroczystości, obrysów (stroke), filtrów, stylów CSS, tekstu i obrazków.
+- Każdy szczegół musi mieć co najmniej 2 jednostki szerokości.
+- Nie rysuj tła. Puste miejsca to materiał.
+- Kształt ma być wyraźny i rozpoznawalny. Dodaj ciemniejszy odcień na brzegach lub w cieniu.
+- Najwyżej 6 kolorów, tylko z tej listy:
+{farben}
+
+Mój opis: {wunsch}`,
+
   "motive.titel": "Moje motywy",
   "motive.wirdGeholt": "Pobieranie motywów …",
   "motive.keine":

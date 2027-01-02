@@ -46,6 +46,7 @@ export function Auswahlbereich({
   onFaerben,
   onKopieren,
   onAlsMotivMerken,
+  onKiMotiv,
   onAufheben,
 }: {
   werkzeug: Werkzeug;
@@ -62,6 +63,8 @@ export function Auswahlbereich({
   onFaerben: () => void;
   onKopieren: () => void;
   onAlsMotivMerken: () => void;
+  /** An dieser Stelle ein neues Motiv zeichnen lassen. */
+  onKiMotiv: () => void;
   onAufheben: () => void;
 }) {
   const { t, zahl } = useSprache();
@@ -148,6 +151,9 @@ export function Auswahlbereich({
           </Knopf>
           <Knopf art="neben" klein onClick={onAlsMotivMerken} className="col-span-2">
             {t("editor.alsMotivMerken")}
+          </Knopf>
+          <Knopf art="neben" klein onClick={onKiMotiv} className="col-span-2">
+            {t("ki.hierZeichnen")}
           </Knopf>
         </div>
 

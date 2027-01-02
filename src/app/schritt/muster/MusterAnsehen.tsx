@@ -11,6 +11,7 @@ import { Legende } from "@/components/Legende";
 import { Farbstreifen } from "@/components/Farbstreifen";
 import { Rechenfortschritt } from "@/components/Rechenfortschritt";
 import { Motivliste } from "@/components/Motivliste";
+import { KiMotiv } from "@/components/KiMotiv";
 import { Staendeleiste } from "@/components/Staendeleiste";
 import { Vergleich } from "@/components/Vergleich";
 import { Garnwahl } from "@/components/Garnwahl";
@@ -55,6 +56,7 @@ import {
   type Auswahl,
 } from "@/lib/muster/raster";
 import { ausschnittUebernehmen, farbeAnhaengen } from "@/lib/muster/palette";
+import { zielbereich } from "@/lib/muster/kimotiv";
 import {
   ausStapelNehmen,
   istVerdeckt,
@@ -126,6 +128,7 @@ export function MusterAnsehen() {
     standUebernehmen,
     versionVergessen,
     alleGarne,
+    garne,
     paletteErsetzen,
     platzierungen,
   } = useMuster();
@@ -231,6 +234,8 @@ export function MusterAnsehen() {
 
   const [motive, setMotive] = useState<Motiv[]>([]);
   const [motiveLaufen, setMotiveLaufen] = useState(true);
+  /** Steht das Fenster offen, mit dem eine KI ein Motiv zeichnet? */
+  const [kiOffen, setKiOffen] = useState(false);
   const [motivNameOffen, setMotivNameOffen] = useState(false);
   const [motivName, setMotivName] = useState("");
   const [motivZumLoeschen, setMotivZumLoeschen] = useState<Motiv | null>(null);
@@ -507,6 +512,7 @@ export function MusterAnsehen() {
     garnwechsel !== null ||
     farbeDazuOffen ||
     farbeErsetzen !== null ||
+    kiOffen ||
     motivNameOffen ||
     motivZumLoeschen !== null;
 
@@ -958,7 +964,13 @@ export function MusterAnsehen() {
     melden(t("editor.kopiertMeldung", { anzahl: zahl(auswahl.anzahl) }), "erfolg");
   };
 
-  const einfuegenStarten = (stueck: Ausschnitt, ausMotiv = false, name: string | null = null) => {
+  const einfuegenStarten = (
+    stueck: Ausschnitt,
+    ausMotiv = false,
+    name: string | null = null,
+    /** Wo die Mitte des Stückes liegen soll – sonst in der Mitte des Musters. */
+    mitte?: { mitteX: number; mitteY: number },
+  ) => {
     if (!muster) return;
     setVorschau({
       quelle: stueck,
@@ -968,8 +980,8 @@ export function MusterAnsehen() {
       name,
       aufgenommen: null,
       verlauf: [],
-      x: Math.max(0, Math.floor((muster.breite - stueck.w) / 2)),
-      y: Math.max(0, Math.floor((muster.hoehe - stueck.h) / 2)),
+      x: Math.max(0, Math.floor((mitte?.mitteX ?? muster.breite / 2) - stueck.w / 2)),
+      y: Math.max(0, Math.floor((mitte?.mitteY ?? muster.hoehe / 2) - stueck.h / 2)),
     });
     setAuswahl(null);
     tippsVergessen();
@@ -1324,13 +1336,22 @@ export function MusterAnsehen() {
       melden(t("motive.fehlerHolen"), "fehler");
       return;
     }
+    mitFarbenEinsetzen(stueck, motiv.name);
+  };
+
+  const mitFarbenEinsetzen = (
+    stueck: Ausschnitt,
+    name: string | null,
+    mitte?: { mitteX: number; mitteY: number },
+  ) => {
+    if (!muster) return;
     const uebernommen = ausschnittUebernehmen(muster.palette, stueck);
     if (uebernommen.palette !== muster.palette) {
       paletteErsetzen(uebernommen.palette);
       const dazu = uebernommen.palette.length - muster.palette.length;
       if (dazu > 0) melden(t("editor.farbenAusMotiv", { anzahl: zahl(dazu) }));
     }
-    einfuegenStarten(uebernommen.stueck, true, motiv.name);
+    einfuegenStarten(uebernommen.stueck, true, name, mitte);
   };
 
   /**
@@ -1543,6 +1564,8 @@ export function MusterAnsehen() {
   const hatAuswahl = (auswahl?.anzahl ?? 0) > 0;
   const werkzeugJetzt = werkzeugFinden(werkzeug);
   const farbeJetzt = paletteJetzt.find((e) => e.index === farbeSicher) ?? paletteJetzt[0];
+  /** Wohin ein neu gezeichnetes Motiv kommt: auf die Auswahl, wenn es eine gibt. */
+  const kiZiel = zielbereich(muster.breite, muster.hoehe, auswahl);
   const masse = t("editor.masse", {
     breite: String(muster.breite),
     hoehe: String(muster.hoehe),
@@ -2009,6 +2032,7 @@ export function MusterAnsehen() {
                           setMotivName("");
                           setMotivNameOffen(true);
                         }}
+                        onKiMotiv={() => setKiOffen(true)}
                         onAufheben={auswahlAufheben}
                       />
                       </>
@@ -2173,6 +2197,14 @@ export function MusterAnsehen() {
                       />
                     </Abschnitt>
                     <Abschnitt titel={t("motive.titel")}>
+                      <Knopf
+                        art="neben"
+                        klein
+                        className="mb-4 w-full"
+                        onClick={() => setKiOffen(true)}
+                      >
+                        {t("ki.oeffnen")}
+                      </Knopf>
                       <Motivliste
                         motive={motive}
                         laedt={motiveLaufen}
@@ -2261,6 +2293,15 @@ export function MusterAnsehen() {
           hoehe="max-h-[40vh]"
         />
       </Dialog>
+
+      <KiMotiv
+        offen={kiOffen}
+        ziel={kiZiel}
+        palette={paletteJetzt}
+        garne={garne.length > 0 ? garne : alleGarne}
+        onFertig={(stueck, name) => mitFarbenEinsetzen(stueck, name, kiZiel)}
+        onSchliessen={() => setKiOffen(false)}
+      />
 
       <Dialog
         offen={motivNameOffen}
